@@ -32,9 +32,6 @@
 #include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
-#if !defined(__UCLIBC__)
-#include <fmtmsg.h>		/* interface definition */
-#endif
 #include <string.h>
 
 #include <stdlib.h>
@@ -72,6 +69,7 @@ void clearbuf(void)
 }
 
 #ifdef HAVE_ADDSEVERITY
+#include <fmtmsg.h>
 
 int main(int argc, char *argv[])
 {
