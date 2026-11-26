@@ -607,7 +607,7 @@ void manager(int num_procs)
 /* some simple signal handlers for the kids */
 void graceful_exit(int sig)
 {
-	exit(0);
+	_exit(0);
 }
 
 void set_signal_parents(int sig)
