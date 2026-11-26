@@ -78,13 +78,12 @@ static long clone_child(const struct test_case *t)
 	TEST(ltp_clone7(t->flags, t->do_child, NULL, CHILD_STACK_SIZE,
 		child_stack, &ptid, NULL, &ctid));
 
-	if (TST_RET == -1 && TTERRNO == ENOSYS)
+	if (TST_RET == -1 && TST_ERR == ENOSYS)
 		tst_brk(TCONF, "clone does not support 7 args");
 
 	/* musl's clone wrapper rejects this combination with EINVAL. */
-	if (t->flags & (CLONE_THREAD | CLONE_SETTLS | CLONE_CHILD_CLEARTID) &&
-		errno == EINVAL)
-		tst_brk(TCONF, "musl libc rejects CLONE_THREAD with CLONE_SETTLS and CLONE_CHILD_CLEARTID");
+	if (TST_RET == -1 && TST_ERR == EINVAL && (t->flags & CLONE_THREAD))
+		tst_brk(TCONF, "clone rejected the requested CLONE_THREAD flags");
 
 	if (TST_RET == -1)
 		tst_brk(TBROK | TTERRNO, "%s clone() failed", t->name);
