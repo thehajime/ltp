@@ -159,7 +159,7 @@ static void run(void)
 	int read_bytes, ret;
 	int entry_count = 0, i = 0;
 
-	fd = SAFE_OPEN(OUTPUT_FILE, O_RDWR | O_CREAT, 0644);
+	fd = SAFE_OPEN(OUTPUT_FILE, O_RDWR | O_CREAT | O_TRUNC, 0644);
 
 	TEST(acct(OUTPUT_FILE));
 	if (TST_RET == -1)
