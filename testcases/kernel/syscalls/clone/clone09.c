@@ -44,7 +44,7 @@ static long clone_child(void)
 	TEST(ltp_clone(flags, newnet, NULL, CHILD_STACK_SIZE, child_stack));
 
 	if (TST_RET == -1 && TST_ERR == EINVAL)
-		tst_brk(TCONF, "CONFIG_NET_NS was disabled");
+		tst_brk(TCONF, "clone(CLONE_NEWNET | CLONE_VM | SIGCHLD) is unsupported");
 
 	if (TST_RET == -1)
 		tst_brk(TBROK | TTERRNO, "clone(CLONE_NEWNET) failed");
@@ -87,4 +87,7 @@ static struct tst_test test = {
 	.setup = setup,
 	.cleanup = cleanup,
 	.needs_root = 1,
+	.needs_kconfigs = (const char *const []) {
+		"CONFIG_NET_NS", "CONFIG_INET", "CONFIG_PROC_SYSCTL", NULL
+	},
 };
