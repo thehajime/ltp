@@ -77,6 +77,7 @@ make -C testcases/lib install DESTDIR="$output/install" \
 make -C testcases/kernel/syscalls install DESTDIR="$output/install" \
 	> "$output/syscalls-install.log" 2>&1
 mkdir -p "$output/install/opt/ltp/runtest"
+sh ci/build-ltp-extra-tests.sh "$output" "$PLAIN_BUILD_JOBS"
 cp runtest/syscalls "$output/install/opt/ltp/runtest/syscalls"
 install -m 0755 ci/plain_control_runtime_setup.sh \
 	"$output/install/opt/ltp/plain-control-setup.sh"
