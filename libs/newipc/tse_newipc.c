@@ -28,17 +28,14 @@
 
 key_t getipckey(const char *file, const int lineno)
 {
-	char buf[BUFSIZE];
 	key_t key;
 	int id;
 	static int count;
 
-	safe_getcwd(file, lineno, NULL, buf, BUFSIZE);
-
 	id = count % 26 + (int) 'a';
 	count++;
 
-	key = ftok(buf, id);
+	key = ftok(".", id);
 	if (key == -1) {
 		tst_brk(TBROK | TERRNO,
 			"ftok() failed at %s:%d", file, lineno);
