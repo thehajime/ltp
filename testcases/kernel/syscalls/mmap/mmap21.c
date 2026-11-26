@@ -18,10 +18,10 @@ static char *str_pages;
 static long long pages = 1000;
 static long long memory_size;
 static char *memory_data;
-static char *buff;
 
 static void run(void)
 {
+	static char buff[16384];
 	int fd;
 	pid_t pid;
 
@@ -37,7 +37,7 @@ static void run(void)
 	if (!pid) {
 		tst_res(TINFO, "Touching mapped memory");
 
-		for (int i = 0; i < memory_size; i++)
+		for (long long i = 0; i < memory_size; i++)
 			memory_data[i] = (char)i;
 
 		SAFE_EXIT(0);
@@ -47,22 +47,25 @@ static void run(void)
 
 	SAFE_MSYNC(memory_data, memory_size, MS_SYNC);
 
-	memset(buff, 0, memory_size);
-
 	SAFE_LSEEK(fd, 0, SEEK_SET);
-	SAFE_READ(0, fd, buff, memory_size);
-	SAFE_CLOSE(fd);
+	for (long long offset = 0; offset < memory_size;) {
+		size_t len = MIN((long long)sizeof(buff), memory_size - offset);
 
-	for (int i = 0; i < memory_size; i++) {
-		if (buff[i] != (char)i) {
-			tst_res(TFAIL, "Mapped file has not been updated at byte %d", i);
-			goto exit;
+		SAFE_READ(1, fd, buff, len);
+		for (size_t i = 0; i < len; i++) {
+			if (buff[i] != (char)(offset + i)) {
+				tst_res(TFAIL, "Mapped file has not been updated at byte %llu",
+					(unsigned long long)offset + i);
+				goto exit;
+			}
 		}
+		offset += len;
 	}
 
 	tst_res(TPASS, "Mapped file has been updated");
 
 exit:
+	SAFE_CLOSE(fd);
 	SAFE_MUNMAP(memory_data, memory_size);
 	memory_data = NULL;
 
@@ -71,19 +74,14 @@ exit:
 
 static void setup(void)
 {
-	if (tst_parse_filesize(str_pages, &pages, 1, LLONG_MAX))
+	if (tst_parse_filesize(str_pages, &pages, 1, MIN((unsigned long long)SIZE_MAX, (unsigned long long)LLONG_MAX) / getpagesize()))
 		tst_brk(TBROK, "Invalid number of pages: %s", str_pages);
 
 	memory_size = pages * getpagesize();
-
-	buff = SAFE_MALLOC(memory_size);
 }
 
 static void cleanup(void)
 {
-	if (buff)
-		free(buff);
-
 	if (memory_data)
 		SAFE_MUNMAP(memory_data, memory_size);
 }
