@@ -18,3 +18,5 @@ while IFS='|' read -r directory target selection; do
 		> "$output/arm-extra-$log-install.log" 2>&1
 	printf '%s\n' "$selection" >> "$arm_extra_runfile"
 done < ci/svm-arm-extra-tests
+
+cat runtest/syscalls "$arm_extra_runfile" > "$output/install/opt/ltp/runtest/full"
