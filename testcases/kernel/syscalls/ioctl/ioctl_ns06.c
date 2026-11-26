@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include "tst_test.h"
 #include "lapi/ioctl_ns.h"
+#include "ioctl_ns_common.h"
 #include "lapi/sched.h"
 
 #define STACK_SIZE (1024 * 1024)
@@ -28,10 +29,7 @@ static char *child_stack;
 
 static void setup(void)
 {
-	int exists = access("/proc/self/ns/user", F_OK);
-
-	if (exists < 0)
-		tst_res(TCONF, "namespace not available");
+	require_ns_file("/proc/self/ns/user");
 
 	child_stack = ltp_alloc_stack(STACK_SIZE);
 	if (!child_stack)
