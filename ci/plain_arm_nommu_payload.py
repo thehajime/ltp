@@ -12,6 +12,8 @@ import struct
 import tarfile
 import tempfile
 
+from svm_release_payload import verify_full_selection
+
 SYSCALLS_SHA256 = "4fea279e0f356321b4dd8e53b1de7b912b7d86397532742ed769624cb215ece3"
 EXTRA = ("fptest01", "mem02", "page01", "page02", "pth_str01",
          "pth_str02", "shmt02", "stack_space", "utsname01")
@@ -137,6 +139,7 @@ def archive_tree(root, output):
 def create(args):
     root, output = args.root.resolve(), args.output.resolve()
     if output.exists(): raise ValueError("output directory must be fresh")
+    verify_full_selection(root)
     rows, elf_count = verify_root(root)
     output.mkdir(parents=True)
     name = "ltp-plain-arm.tar.gz"
@@ -171,6 +174,8 @@ def verify(archive, manifest_path):
         with tarfile.open(archive, "r:gz") as tar:
             tar.extractall(temp, filter="data")
         root = Path(temp) / "ltp"
+        if "runtest/full" in manifest["files"]:
+            verify_full_selection(root)
         _, count = verify_root(root)
         if count != manifest["elf_abi"]["checked_elf_files"]:
             raise ValueError("ELF count mismatch")
