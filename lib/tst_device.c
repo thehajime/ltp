@@ -89,7 +89,7 @@ int tst_find_free_loopdev(char *path, size_t path_len)
 	/* since Linux 3.1 */
 	ctl_fd = open(LOOP_CONTROL_FILE, O_RDWR);
 
-	if (ctl_fd > 0) {
+	if (ctl_fd >= 0) {
 		rc = ioctl(ctl_fd, LOOP_CTL_GET_FREE);
 		close(ctl_fd);
 		if (rc >= 0) {
@@ -136,9 +136,7 @@ int tst_find_free_loopdev(char *path, size_t path_len)
 
 		if (ioctl(dev_fd, LOOP_GET_STATUS, &loopinfo) == 0) {
 			tst_resm(TINFO, "Device '%s' in use", buf);
-		} else {
-			if (errno != ENXIO)
-				continue;
+		} else if (errno == ENXIO) {
 			tst_resm(TINFO, "Found free device '%s'", buf);
 			close(dev_fd);
 			if (path != NULL) {
