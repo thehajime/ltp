@@ -30,8 +30,11 @@ static void setup(void)
 {
 	int exists = access("/proc/self/ns/pid", F_OK);
 
-	if (exists < 0)
-		tst_res(TCONF, "namespace not available");
+	if (exists < 0) {
+		if (errno == ENOENT)
+			tst_brk(TCONF, "PID namespace not available");
+		tst_brk(TBROK | TERRNO, "access(/proc/self/ns/pid)");
+	}
 
 	child_stack = ltp_alloc_stack(STACK_SIZE);
 	if (!child_stack)
@@ -83,6 +86,7 @@ static struct tst_test test = {
 	.forks_child = 1,
 	.needs_root = 1,
 	.min_kver = "4.9",
+	.needs_kconfigs = (const char *[]) { "CONFIG_PID_NS", NULL },
 	.setup = setup,
 	.cleanup = cleanup,
 };
