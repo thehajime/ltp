@@ -73,7 +73,7 @@ static void run_command(void)
 static int verify_acct(void *acc, int elap_time)
 {
 	int sys_time  = UNPACK(ACCT_MEMBER(ac_stime));
-	int user_time = UNPACK(ACCT_MEMBER(ac_stime));
+	int user_time = UNPACK(ACCT_MEMBER(ac_utime));
 	unsigned int btime_diff;
 	int ret = 0;
 	float tmp2;
