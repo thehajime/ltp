@@ -28,11 +28,9 @@ the archive. Run the included `plain-control-setup.sh` before the tests; it
 creates a 2 GiB sparse `tmp/ltp-loop.img` in the LTP root and selects the
 appropriate `brk01`/`brk02` pair for the running kernel.
 
-The three source files excluded by the existing Alpine CI rule (`fmtmsg01`,
-`timer_create01`, and `timer_create03`) remain in the selection and have their
-musl-specific reason recorded in the manifest. The `runtime_skip_pattern` is
-exactly those three labels, because their source files are intentionally absent
-under the Alpine CI rule; do not broaden it.
+The payload includes `fmtmsg01`. It reports TCONF on libc builds without
+`addseverity()`. The Alpine build still excludes `timer_create01` and
+`timer_create03`; the manifest records both in `runtime_skip_pattern`.
 
 The manifest supports `native-x86_64`, `uml-mmu-plain`, and `uml-nommu-plain`.
 These declarations are compatibility contracts; publication requires runtime

@@ -45,8 +45,7 @@ tar -C "$output/source" --strip-components=1 -xf "$source_tar"
 cd "$output/source"
 
 # Match ci/alpine.sh: musl does not expose these interfaces used by the tests.
-rm -f testcases/kernel/syscalls/fmtmsg/fmtmsg01.c \
-	testcases/kernel/syscalls/timer_create/timer_create01.c \
+rm -f testcases/kernel/syscalls/timer_create/timer_create01.c \
 	testcases/kernel/syscalls/timer_create/timer_create03.c
 
 make autotools > "$output/autotools.log" 2>&1

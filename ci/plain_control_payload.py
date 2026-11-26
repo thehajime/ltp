@@ -52,10 +52,11 @@ VARIANTS = {
         "elf_types": {"ET_DYN", "ET_EXEC"},
     },
 }
-RUNTIME_SKIP_PATTERN = "^(fmtmsg01|timer_create01|timer_create03)$"
+LEGACY_SKIP_PATTERN = "^(fmtmsg01|timer_create01|timer_create03)$"
+RUNTIME_SKIP_PATTERN = "^(timer_create01|timer_create03)$"
+LEGACY_FMTMSG_EXCLUSION = {"test": "fmtmsg01", "file": "testcases/kernel/syscalls/fmtmsg/fmtmsg01.c",
+     "reason": "Alpine CI excludes this test because musl lacks fmtmsg()"}
 EXCLUSIONS = [
-    {"test": "fmtmsg01", "file": "testcases/kernel/syscalls/fmtmsg/fmtmsg01.c",
-     "reason": "Alpine CI excludes this test because musl lacks fmtmsg()"},
     {"test": "timer_create01", "file": "testcases/kernel/syscalls/timer_create/timer_create01.c",
      "reason": "Alpine CI excludes this test because musl does not expose the required sigevent fields"},
     {"test": "timer_create03", "file": "testcases/kernel/syscalls/timer_create/timer_create03.c",
@@ -207,6 +208,9 @@ def create(args):
         raise RuntimeError("libc and UAPI digests must be SHA-256 values")
     config = VARIANTS[args.variant]
     common.verify_supplemental_tests(root)
+    fmtmsg = root / "testcases/bin/fmtmsg01"
+    if not fmtmsg.is_file() or not fmtmsg.stat().st_mode & 0o111:
+        raise RuntimeError("plain payload requires executable fmtmsg01")
     labels, elf_count, elf_types = verify_runtime_contract(root, args.variant)
     name = config["archive"]
     output.mkdir(parents=True, exist_ok=True)
@@ -286,8 +290,9 @@ def verify(archive, manifest_path):
             not common.is_hex_digest(manifest["uapi_sha256"], 64) or
             manifest["build_flags"] != config["build_flags"] or
             manifest["supported_runtime_profiles"] != config["profiles"] or
-            manifest["justified_musl_exclusions"] != EXCLUSIONS or
-            manifest["runtime_skip_pattern"] != RUNTIME_SKIP_PATTERN or
+            (manifest["justified_musl_exclusions"], manifest["runtime_skip_pattern"]) != (
+                (EXCLUSIONS, RUNTIME_SKIP_PATTERN) if "testcases/bin/fmtmsg01" in manifest["files"]
+                else ([LEGACY_FMTMSG_EXCLUSION, *EXCLUSIONS], LEGACY_SKIP_PATTERN)) or
             set(elf_abi) != {"class", "machine", "type_counts", "static_pie",
                              "static_non_pie_files", "nommu_pie_files",
                              "interpreter", "svm_note", "checked_elf_files"} or

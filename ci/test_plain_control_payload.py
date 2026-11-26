@@ -83,6 +83,7 @@ class PlainControlPayloadTests(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "runtest/syscalls",
                      root / "runtest/syscalls")
         shutil.copy2(self.static_pie, root / "testcases/bin/probe")
+        shutil.copy2(self.static_pie, root / "testcases/bin/fmtmsg01")
         self.populate_control_helpers(root)
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
@@ -112,6 +113,7 @@ class PlainControlPayloadTests(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "runtest/syscalls",
                      root / "runtest/syscalls")
         shutil.copy2(self.static_pie, root / "testcases/bin/probe")
+        shutil.copy2(self.static_pie, root / "testcases/bin/fmtmsg01")
         self.populate_control_helpers(root)
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
