@@ -56,7 +56,7 @@ static struct time64_variants variants[] = {
 #endif
 };
 
-static volatile int caught_signal;
+static volatile sig_atomic_t caught_signal;
 
 static void clear_signal(clock_t clock, const struct tst_ts *exptime)
 {
@@ -68,8 +68,12 @@ static void clear_signal(clock_t clock, const struct tst_ts *exptime)
 	 * seconds of CPU time has been accumulated for the process and
 	 * thread specific clocks.
 	 */
-	while (!caught_signal)
-		;
+	tst_timer_start(CLOCK_MONOTONIC);
+	while (!caught_signal) {
+		if (tst_timer_expired_ms(tst_multiply_timeout(5000)))
+			tst_brk(TFAIL, "Timed out waiting for SIGALRM from %s",
+				get_clock_str(clock));
+	}
 
 	if (caught_signal != SIGALRM) {
 		tst_res(TFAIL, "Received incorrect signal: %s",
