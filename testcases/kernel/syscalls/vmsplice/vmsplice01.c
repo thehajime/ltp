@@ -28,7 +28,7 @@ static char buffer[TEST_BLOCK_SIZE];
 static void check_file(void)
 {
 	int i;
-	char vmsplicebuffer[TEST_BLOCK_SIZE];
+	static char vmsplicebuffer[TEST_BLOCK_SIZE];
 
 	fd_out = SAFE_OPEN(TESTFILE, O_RDONLY);
 	SAFE_READ(1, fd_out, vmsplicebuffer, TEST_BLOCK_SIZE);
