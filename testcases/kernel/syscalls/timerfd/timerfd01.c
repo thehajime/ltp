@@ -64,7 +64,7 @@ static void settime(int tfd, struct tst_its *tmr, int tflags,
 		tst_res(TFAIL | TERRNO, "timerfd_settime() failed");
 }
 
-static void waittmr(int tfd, unsigned int exp_ticks)
+static uint64_t read_ticks(int tfd)
 {
 	uint64_t ticks;
 	struct pollfd pfd;
@@ -73,14 +73,18 @@ static void waittmr(int tfd, unsigned int exp_ticks)
 	pfd.events = POLLIN;
 	pfd.revents = 0;
 	if (poll(&pfd, 1, -1) < 0) {
-		tst_res(TFAIL | TERRNO, "poll() failed");
-		return;
+		tst_brk(TBROK | TERRNO, "poll() failed");
 	}
 	if ((pfd.revents & POLLIN) == 0) {
-		tst_res(TFAIL, "no ticks happened");
-		return;
+		tst_brk(TBROK, "no ticks happened");
 	}
-	SAFE_READ(0, tfd, &ticks, sizeof(ticks));
+	SAFE_READ(1, tfd, &ticks, sizeof(ticks));
+	return ticks;
+}
+
+static void waittmr(int tfd, unsigned int exp_ticks)
+{
+	uint64_t ticks = read_ticks(tfd);
 
 	if (ticks != exp_ticks) {
 		tst_res(TFAIL, "got %u tick(s) expected %u",
@@ -96,6 +100,7 @@ static void run(unsigned int n)
 	int tfd;
 	unsigned long long tnow;
 	uint64_t uticks;
+	unsigned long long min_ticks, max_ticks;
 	struct tst_its tmr = {.type = tv->ts_type, };
 	struct tcase *clks = &tcases[n];
 
@@ -129,7 +134,15 @@ static void run(unsigned int n)
 
 	usleep(160000);
 
-	waittmr(tfd, 3);
+	/* Scheduling may delay the read across several expiration periods. */
+	min_ticks = (getustime(clks->id) - tnow) / 50000;
+	uticks = read_ticks(tfd);
+	max_ticks = (getustime(clks->id) - tnow) / 50000;
+	if (uticks < 3 || uticks < min_ticks || uticks > max_ticks)
+		tst_res(TFAIL, "got %llu ticks, expected at least 3 and within [%llu, %llu]",
+			(unsigned long long)uticks, min_ticks, max_ticks);
+	else
+		tst_res(TPASS, "got %llu ticks", (unsigned long long)uticks);
 
 	tst_res(TINFO, "testing with O_NONBLOCK");
 	settime(tfd, &tmr, 0, 100 * 1000, 0);
