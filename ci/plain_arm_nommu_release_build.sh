@@ -44,6 +44,14 @@ make -C testcases/kernel/syscalls install DESTDIR="$output/install" \
 
 make -C libs/newipc -j"$PLAIN_ARM_BUILD_JOBS" \
 	> "$output/logs/newipc-build.log" 2>&1
+# These syscalls runtest entries live outside the syscalls source directory.
+for entry in msgstress/msgstress01 pipeio/pipeio; do
+	directory="testcases/kernel/ipc/${entry%/*}"
+	target=${entry#*/}
+	make -C "$directory" MAKE_TARGETS="$target" > "$output/logs/ipc-$target.log" 2>&1
+	make -C "$directory" MAKE_TARGETS="$target" install DESTDIR="$output/install" \
+		>> "$output/logs/ipc-$target.log" 2>&1
+done
 while IFS='|' read -r directory target selection; do
 	[ -n "$directory" ] || continue
 	log=$(printf '%s' "$target" | tr / -)
