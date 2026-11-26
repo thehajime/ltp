@@ -22,6 +22,7 @@
 #include <malloc.h>
 #include <math.h>
 #include "lapi/fcntl.h"
+#include "lapi/syscalls.h"
 #include "test.h"
 #include "tso_safe_macros.h"
 
@@ -1345,7 +1346,12 @@ int safe_mlock(const char *file, const int lineno, const void *addr,
 {
 	int rval;
 
+/* NOMMU uClibc stubs these calls even when the running kernel has an MMU. */
+#if defined(__UCLIBC__) && !defined(__ARCH_USE_MMU__)
+	rval = syscall(__NR_mlock, addr, len);
+#else
 	rval = mlock(addr, len);
+#endif
 
 	if (rval == -1) {
 		if (tst_is_nommu() && errno == ENOSYS)
@@ -1366,7 +1372,11 @@ int safe_munlock(const char *file, const int lineno, const void *addr,
 {
 	int rval;
 
+#if defined(__UCLIBC__) && !defined(__ARCH_USE_MMU__)
+	rval = syscall(__NR_munlock, addr, len);
+#else
 	rval = munlock(addr, len);
+#endif
 
 	if (rval == -1) {
 		if (tst_is_nommu() && errno == ENOSYS)
