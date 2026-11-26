@@ -182,6 +182,7 @@ struct pid_list_item {
 	short flag;
 } *child_checklist = NULL;
 int child_checklist_total = 0;
+static pid_t master_pid;
 int checklist_cmp(const void *a, const void *b);
 void checklist_reset(int bit);
 
@@ -295,7 +296,7 @@ void setup(void)
 	 */
 	TEST_PAUSE;
 
-	mypid = getpid();
+	mypid = master_pid = getpid();
 	sa.sa_handler = SIG_DFL;
 	sigemptyset(&sa.sa_mask);
 	sa.sa_flags = 0;
@@ -423,14 +424,18 @@ void ack_done(int sig, siginfo_t * si, void *data)
 void cleanup(void)
 {
 	int i;
-	/* send SIGHUP to all pgroups */
-	for (i = 0; i < num_pgrps; ++i) {
-		/* try to do this as nicely as possible */
-		kill(-child_checklist[i].pid, SIGQUIT);
-		waitpid(child_checklist[i].pid, NULL, 0);
-	}
-	free(child_checklist);
 
+	for (i = 0; i < child_checklist_total; ++i) {
+		pid_t pid = child_checklist[i].pid;
+
+		/* The master owns process groups; a manager owns individual children. */
+		kill(getpid() == master_pid ? -pid : pid, SIGQUIT);
+		while (waitpid(pid, NULL, 0) == -1 && errno == EINTR)
+			continue;
+	}
+	child_checklist_total = 0;
+	free(child_checklist);
+	child_checklist = NULL;
 }
 
 /*********************************************************************
@@ -458,6 +463,7 @@ void fork_pgrps(int pgrps_left)
 			mypid = getpid();
 			free(child_checklist);
 			child_checklist = NULL;
+			child_checklist_total = 0;
 			manager(num_procs);
 			break;
 		default:
@@ -698,6 +704,7 @@ void fork_procs(int procs_left)
 				 "fork() failed in fork_procs(%d)", procs_left);
 			break;
 		case 0:
+			child_checklist_total = 0;
 			mypid = getpid();
 			while (1) {
 				/* wait to start */
