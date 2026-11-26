@@ -14,7 +14,7 @@
  */
 
 #include <sys/sysinfo.h>
-#include "lapi/posix_clocks.h"
+#include "tst_safe_clocks.h"
 #include "tst_test.h"
 #include "lapi/sched.h"
 
@@ -38,6 +38,13 @@ static void verify_sysinfo(unsigned int n)
 	struct sysinfo si;
 	long uptime;
 	int off = offsets[n];
+
+	if (off < 0) {
+		/* The offset must leave the child with a nonnegative uptime. */
+		struct timespec earliest = { .tv_sec = -off };
+
+		SAFE_CLOCK_NANOSLEEP(CLOCK_BOOTTIME, TIMER_ABSTIME, &earliest, NULL);
+	}
 
 	SAFE_UNSHARE(CLONE_NEWTIME);
 
