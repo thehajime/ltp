@@ -1,5 +1,5 @@
 misc/math/fptests|fptest01|fptest01 fptest01
-kernel/mem/mem|mem02|mem02 mem02
+kernel/mem/mem|mem02|mem02 mem02 -m 4
 kernel/mem/page|page01|page01 page01
 kernel/mem/page|page02|page02 page02
 kernel/sched/pthreads|pth_str01|pth_str01 pth_str01
