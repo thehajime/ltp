@@ -71,6 +71,11 @@ class PayloadTests(unittest.TestCase):
         for item in self._selection_patches:
             item.start()
             self.addCleanup(item.stop)
+        for name in payload.ARM_EXTRA_BINARIES:
+            target = self.root / name
+            target.write_bytes(self.binary.read_bytes())
+            target.chmod(0o755)
+        (selection.parent / "arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
         self.output = self.directory / "output"
         source = Path(__file__).with_name("svm-release-source.json")
         args = argparse.Namespace(
@@ -195,7 +200,7 @@ class PayloadTests(unittest.TestCase):
                              len(names))
             (root / names[-1]).unlink()
             with self.assertRaisesRegex(RuntimeError,
-                                        "required ARM binaries are missing"):
+                                        "required supplemental binaries are missing"):
                 payload.verify_runtime_contract(root, "arm")
             restored = root / names[-1]
             restored.write_bytes(note_elf("arm"))

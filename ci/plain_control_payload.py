@@ -206,6 +206,7 @@ def create(args):
                for value in (args.libc_sha256, args.uapi_sha256)):
         raise RuntimeError("libc and UAPI digests must be SHA-256 values")
     config = VARIANTS[args.variant]
+    common.verify_supplemental_tests(root)
     labels, elf_count, elf_types = verify_runtime_contract(root, args.variant)
     name = config["archive"]
     output.mkdir(parents=True, exist_ok=True)

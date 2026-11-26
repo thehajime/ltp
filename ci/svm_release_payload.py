@@ -155,6 +155,19 @@ def verify_svm_elf(path, architecture):
             raise RuntimeError(f"SVM ABI/interpreter mismatch: {path.name}")
 
 
+def verify_supplemental_tests(root):
+    missing = [name for name in ARM_EXTRA_BINARIES
+               if not (root / name).is_file() or (root / name).is_symlink()
+               or not (stat.S_IMODE((root / name).lstat().st_mode) & 0o111)]
+    if missing:
+        raise RuntimeError("required supplemental binaries are missing: " +
+                           ", ".join(missing))
+    extra_selection = root / "runtest/arm-extra"
+    if (not extra_selection.is_file() or
+            extra_selection.read_text() != ARM_EXTRA_RUNFILE):
+        raise RuntimeError("supplemental test selection mismatch")
+
+
 def verify_runtime_contract(root, architecture):
     selection = root / "runtest/syscalls"
     if (not selection.is_file() or digest(selection) != SYSCALLS_SHA256):
@@ -164,16 +177,7 @@ def verify_runtime_contract(root, architecture):
     if len(rows) != SYSCALL_LABELS:
         raise RuntimeError("SVM syscall selection count mismatch")
     if architecture == "arm":
-        missing = [name for name in ARM_EXTRA_BINARIES
-                   if not (root / name).is_file() or (root / name).is_symlink()
-                   or not (stat.S_IMODE((root / name).lstat().st_mode) & 0o111)]
-        if missing:
-            raise RuntimeError("required ARM binaries are missing: " +
-                               ", ".join(missing))
-        extra_selection = root / "runtest/arm-extra"
-        if (not extra_selection.is_file() or
-                extra_selection.read_text() != ARM_EXTRA_RUNFILE):
-            raise RuntimeError("ARM supplemental test selection mismatch")
+        verify_supplemental_tests(root)
     elf_count = 0
     for path in root.rglob("*"):
         if not path.is_file() or path.is_symlink():
@@ -255,6 +259,7 @@ def create(args):
         if (profile != "arm-svm-private-fork" or args.arch != "arm" or
                 not is_hex_digest(runner_source_sha256, 64)):
             raise RuntimeError("invalid ARM SVM private-fork runner provenance")
+    verify_supplemental_tests(root)
     output.mkdir(parents=True)
     name = f"ltp-svm-{args.arch}.tar.gz"
     archive = output / name
