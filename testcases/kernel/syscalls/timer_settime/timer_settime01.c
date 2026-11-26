@@ -153,6 +153,8 @@ static void run(unsigned int n)
 
 		tst_its_set_interval_from_us(&new_set, tc->it_interval_tv_usec);
 
+		/* A periodic timer can signal again before its deletion. */
+		caught_signal = 0;
 		TEST(tv->timer_settime(timer, tc->flag, tst_its_get(&new_set), tst_its_get(tc->old_ptr)));
 
 		if (TST_RET != 0) {
