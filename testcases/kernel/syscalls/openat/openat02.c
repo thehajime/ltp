@@ -32,6 +32,8 @@
 #define _GNU_SOURCE
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/vfs.h>
 #include <stdlib.h>
 #include <errno.h>
 #include <string.h>
@@ -166,16 +168,10 @@ static void testfunc_noatime(void)
 {
 	struct stat file_stat, file_newstat;
 	char buf;
-	const char *flags[] = {"noatime", "relatime", NULL};
-	int ret;
+	struct statfs fs;
 
-	char path[PATH_MAX];
-	char *tmpdir;
-
-	tmpdir = tst_tmpdir_genpath("%s", MOUNT_POINT);
-	snprintf(path, sizeof(path), "%s", tmpdir);
-	ret = tst_path_has_mnt_flags(path, flags);
-	if (ret > 0) {
+	SAFE_STATFS(MOUNT_POINT, &fs);
+	if (fs.f_flags & (ST_NOATIME | ST_RELATIME)) {
 		tst_res(TCONF, "test O_NOATIME flag for openat needs "
 			"filesystems which are mounted without "
 			"noatime and relatime");

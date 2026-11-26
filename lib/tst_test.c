@@ -5,6 +5,8 @@
  */
 
 #define _GNU_SOURCE
+#include <sys/statvfs.h>
+#include <sys/vfs.h>
 
 #include <limits.h>
 #include <stdio.h>
@@ -1296,11 +1298,10 @@ static int prepare_and_mount_ro_fs(const char *dev, const char *mntpoint,
 
 static void prepare_and_mount_dev_fs(const char *mntpoint)
 {
-	const char *flags[] = {"nodev", NULL};
-	int mounted_nodev;
+	struct statfs fs;
 
-	mounted_nodev = tst_path_has_mnt_flags(NULL, flags);
-	if (mounted_nodev) {
+	SAFE_STATFS(mntpoint, &fs);
+	if (fs.f_flags & ST_NODEV) {
 		tst_res(TINFO, "tmpdir isn't suitable for creating devices, "
 			"mounting tmpfs without nodev on %s", mntpoint);
 		SAFE_MOUNT(NULL, mntpoint, "tmpfs", 0, NULL);
