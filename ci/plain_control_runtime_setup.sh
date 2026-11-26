@@ -14,7 +14,7 @@ chmod 0777 "$tmpdir"
 
 if [ ! -e "$image" ]; then
 	truncate -s "$image_size" "$image"
-elif [ ! -f "$image" ] || [ "$(wc -c < "$image")" -lt "$image_size" ]; then
+elif [ ! -f "$image" ] || [ "$(stat -c %s "$image")" -lt "$image_size" ]; then
 	truncate -s "$image_size" "$image"
 fi
 
