@@ -38,7 +38,7 @@ static struct notif_type {
 	{SIGALRM, SIGEV_SIGNAL, "SIGEV_SIGNAL"},
 	{SIGALRM, SIGEV_THREAD, "SIGEV_THREAD"},
 	{SIGALRM, SIGEV_THREAD_ID, "SIGEV_THREAD_ID"},
-	{0, 0, "NULL"},
+	{0, -1, "NULL"},
 };
 
 static void run(unsigned int n)
@@ -66,7 +66,7 @@ static void run(unsigned int n)
 			evp.sigev_notify_thread_id = getpid();
 
 		TEST(tst_syscall(__NR_timer_create, clock,
-				nt->sigev_notify ? &evp : NULL,
+				nt->sigev_notify == -1 ? NULL : &evp,
 				&created_timer_id));
 
 		if (TST_RET != 0) {
