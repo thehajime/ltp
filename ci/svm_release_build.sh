@@ -108,7 +108,8 @@ make -C testcases/lib install DESTDIR="$svm_output/install" HOSTCC='ccache gcc' 
 make -C testcases/kernel/syscalls install DESTDIR="$svm_output/install" \
 	HOSTCC='ccache gcc' > "$svm_output/syscalls-install.log" 2>&1
 mkdir -p "$svm_output/install/opt/ltp/runtest"
-sh ci/build-ltp-extra-tests.sh "$svm_output" "$SVM_BUILD_JOBS"cp runtest/syscalls "$svm_output/install/opt/ltp/runtest/syscalls"
+sh ci/build-ltp-extra-tests.sh "$svm_output" "$SVM_BUILD_JOBS"
+cp runtest/syscalls "$svm_output/install/opt/ltp/runtest/syscalls"
 
 profile_args=
 if [ "${SVM_ARM_PRIVATE_FORK:-0}" = 1 ]; then
