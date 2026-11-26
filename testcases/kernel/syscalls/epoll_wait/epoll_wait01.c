@@ -18,6 +18,7 @@
 #include "tst_test.h"
 
 static int write_size, epfd, fds[2];
+static char *pipe_buf;
 
 static int get_writesize(void)
 {
@@ -37,9 +38,8 @@ static int get_writesize(void)
 			tst_brk(TBROK | TERRNO, "poll() failed");
 	} while (nfd > 0);
 
-	char read_buf[write_size];
-
-	SAFE_READ(1, fds[0], read_buf, sizeof(read_buf));
+	pipe_buf = SAFE_MALLOC(write_size);
+	SAFE_READ(1, fds[0], pipe_buf, write_size);
 
 	tst_res(TINFO, "Pipe buffer size is %i bytes", write_size);
 
@@ -128,13 +128,9 @@ static void verify_epollout(void)
 
 static void verify_epollin(void)
 {
-	char write_buf[write_size];
-	char read_buf[sizeof(write_buf)];
 	struct epoll_event ret_evs = {.events = 0, .data.fd = 0};
 
-	memset(write_buf, 'a', sizeof(write_buf));
-
-	SAFE_WRITE(SAFE_WRITE_ALL, fds[1], write_buf, sizeof(write_buf));
+	SAFE_WRITE(SAFE_WRITE_ALL, fds[1], pipe_buf, write_size);
 
 	TEST(epoll_wait(epfd, &ret_evs, 1, -1));
 
@@ -164,7 +160,7 @@ static void verify_epollin(void)
 	tst_res(TPASS, "epoll_wait() epollin");
 
 end:
-	SAFE_READ(1, fds[0], read_buf, sizeof(write_buf));
+	SAFE_READ(1, fds[0], pipe_buf, write_size);
 }
 
 static void verify_epollio(void)
@@ -216,6 +212,8 @@ end:
 
 static void cleanup(void)
 {
+	free(pipe_buf);
+
 	if (epfd > 0)
 		SAFE_CLOSE(epfd);
 
