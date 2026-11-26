@@ -210,7 +210,7 @@ def create(args):
                for value in (args.libc_sha256, args.uapi_sha256)):
         raise RuntimeError("libc and UAPI digests must be SHA-256 values")
     config = VARIANTS[args.variant]
-    common.verify_supplemental_tests(root)
+    common.verify_full_selection(root)
     for name in ("fmtmsg01", "timer_create01"):
         binary = root / "testcases/bin" / name
         if not binary.is_file() or not binary.stat().st_mode & 0o111:

@@ -76,6 +76,8 @@ class PayloadTests(unittest.TestCase):
             target.write_bytes(self.binary.read_bytes())
             target.chmod(0o755)
         (selection.parent / "arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (selection.parent / "full").write_bytes(
+            (selection.parent / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         self.output = self.directory / "output"
         source = Path(__file__).with_name("svm-release-source.json")
         args = argparse.Namespace(
@@ -177,7 +179,7 @@ class PayloadTests(unittest.TestCase):
             payload.verify_runtime_contract(self.root, "x86_64")
 
     def test_arm_payload_requires_and_manifests_nine_extra_binaries(self):
-        self.assertEqual(tuple(Path(name).name for name in payload.ARM_EXTRA_BINARIES),
+        self.assertEqual(tuple(sorted(Path(name).name for name in payload.ARM_EXTRA_BINARIES)),
                          ("fptest01", "mem02", "page01", "page02", "pth_str01",
                           "pth_str02", "shmt02", "stack_space", "utsname01"))
         root = self.directory / "arm-root"
@@ -186,6 +188,8 @@ class PayloadTests(unittest.TestCase):
         selection = root / "runtest/syscalls"
         selection.write_text("first getpid01\nsecond getpid01 -i 2\n")
         (root / "runtest/arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "full").write_bytes(
+            (root / "runtest" / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         names = payload.ARM_EXTRA_BINARIES
         for name in names:
             path = root / name
@@ -217,6 +221,15 @@ class PayloadTests(unittest.TestCase):
             manifest = payload.create(args)
             self.assertEqual(set(names) - set(manifest["files"]), set())
 
+    def test_full_selection_rejects_missing_or_changed_arguments(self):
+        full = self.root / "runtest/full"
+        full.write_bytes(full.read_bytes().replace(b"-n1000", b"-n1"))
+        with self.assertRaisesRegex(RuntimeError, "full test selection mismatch"):
+            payload.verify_full_selection(self.root)
+        full.unlink()
+        with self.assertRaisesRegex(RuntimeError, "full test selection mismatch"):
+            payload.verify_full_selection(self.root)
+
     def test_private_fork_profile_records_runner_source_and_probe(self):
         root = self.directory / "arm-private-fork-root"
         (root / "runtest").mkdir(parents=True)
@@ -224,6 +237,8 @@ class PayloadTests(unittest.TestCase):
         selection = root / "runtest/syscalls"
         selection.write_text("first getpid01\nsecond getpid01 -i 2\n")
         (root / "runtest/arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "full").write_bytes(
+            (root / "runtest" / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         for name in payload.ARM_EXTRA_BINARIES:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)

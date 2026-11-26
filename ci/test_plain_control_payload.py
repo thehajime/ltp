@@ -89,6 +89,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
         (root / "runtest/arm-extra").write_text(payload.common.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "full").write_bytes(
+            (root / "runtest" / "syscalls").read_bytes() + payload.common.ARM_EXTRA_RUNFILE.encode())
         output = self.work / "release"
         args = argparse.Namespace(
             root=root, output=output,
@@ -120,6 +122,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
         (root / "runtest/arm-extra").write_text(payload.common.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "full").write_bytes(
+            (root / "runtest" / "syscalls").read_bytes() + payload.common.ARM_EXTRA_RUNFILE.encode())
         output = self.work / "release-control"
         args = argparse.Namespace(
             root=root, output=output, variant="control",

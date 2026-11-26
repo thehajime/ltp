@@ -168,6 +168,15 @@ def verify_supplemental_tests(root):
         raise RuntimeError("supplemental test selection mismatch")
 
 
+def verify_full_selection(root):
+    verify_supplemental_tests(root)
+    runtest = root / "runtest"
+    full = runtest / "full"
+    if (not full.is_file() or full.is_symlink() or
+            full.read_bytes() != (runtest / "syscalls").read_bytes() + ARM_EXTRA_RUNFILE.encode()):
+        raise RuntimeError("full test selection mismatch")
+
+
 def verify_runtime_contract(root, architecture):
     selection = root / "runtest/syscalls"
     if (not selection.is_file() or digest(selection) != SYSCALLS_SHA256):
@@ -259,7 +268,7 @@ def create(args):
         if (profile != "arm-svm-private-fork" or args.arch != "arm" or
                 not is_hex_digest(runner_source_sha256, 64)):
             raise RuntimeError("invalid ARM SVM private-fork runner provenance")
-    verify_supplemental_tests(root)
+    verify_full_selection(root)
     output.mkdir(parents=True)
     name = f"ltp-svm-{args.arch}.tar.gz"
     archive = output / name
