@@ -29,8 +29,8 @@ creates a 2 GiB sparse `tmp/ltp-loop.img` in the LTP root and selects the
 appropriate `brk01`/`brk02` pair for the running kernel.
 
 The payload includes `fmtmsg01`. It reports TCONF on libc builds without
-`addseverity()`. The Alpine build still excludes `timer_create01` and
-`timer_create03`; the manifest records both in `runtime_skip_pattern`.
+`addseverity()`. The Alpine build includes `timer_create01` and records the remaining
+`timer_create03` omission in `runtime_skip_pattern`.
 
 The manifest supports `native-x86_64`, `uml-mmu-plain`, and `uml-nommu-plain`.
 These declarations are compatibility contracts; publication requires runtime

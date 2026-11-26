@@ -83,7 +83,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "runtest/syscalls",
                      root / "runtest/syscalls")
         shutil.copy2(self.static_pie, root / "testcases/bin/probe")
-        shutil.copy2(self.static_pie, root / "testcases/bin/fmtmsg01")
+        for name in ("fmtmsg01", "timer_create01"):
+            shutil.copy2(self.static_pie, root / "testcases/bin" / name)
         self.populate_control_helpers(root)
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
@@ -99,7 +100,7 @@ class PlainControlPayloadTests(unittest.TestCase):
         result = payload.create(args)
         archive = output / result["archive"]["name"]
         manifest = output / f"{archive.name}.manifest.json"
-        self.assertEqual(result["runtime_skip_pattern"], payload.RUNTIME_SKIP_PATTERN)
+        self.assertEqual(result["runtime_skip_pattern"], "^(timer_create03)$")
         payload.verify(archive, manifest)
 
         archive.write_bytes(archive.read_bytes() + b"tampered")
@@ -113,7 +114,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "runtest/syscalls",
                      root / "runtest/syscalls")
         shutil.copy2(self.static_pie, root / "testcases/bin/probe")
-        shutil.copy2(self.static_pie, root / "testcases/bin/fmtmsg01")
+        for name in ("fmtmsg01", "timer_create01"):
+            shutil.copy2(self.static_pie, root / "testcases/bin" / name)
         self.populate_control_helpers(root)
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)

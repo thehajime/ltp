@@ -52,16 +52,19 @@ VARIANTS = {
         "elf_types": {"ET_DYN", "ET_EXEC"},
     },
 }
-LEGACY_SKIP_PATTERN = "^(fmtmsg01|timer_create01|timer_create03)$"
-RUNTIME_SKIP_PATTERN = "^(timer_create01|timer_create03)$"
-LEGACY_FMTMSG_EXCLUSION = {"test": "fmtmsg01", "file": "testcases/kernel/syscalls/fmtmsg/fmtmsg01.c",
-     "reason": "Alpine CI excludes this test because musl lacks fmtmsg()"}
-EXCLUSIONS = [
+MUSL_OMISSIONS = [
+    {"test": "fmtmsg01", "file": "testcases/kernel/syscalls/fmtmsg/fmtmsg01.c",
+     "reason": "Alpine CI excludes this test because musl lacks fmtmsg()"},
     {"test": "timer_create01", "file": "testcases/kernel/syscalls/timer_create/timer_create01.c",
      "reason": "Alpine CI excludes this test because musl does not expose the required sigevent fields"},
     {"test": "timer_create03", "file": "testcases/kernel/syscalls/timer_create/timer_create03.c",
      "reason": "Alpine CI excludes this test because musl does not expose the required sigevent fields"},
 ]
+
+
+def musl_exclusions(files):
+    omitted = [row for row in MUSL_OMISSIONS if f"testcases/bin/{row['test']}" not in files]
+    return omitted, "^(" + "|".join(row["test"] for row in omitted) + ")$"
 
 
 def deterministic_archive(root, output):
@@ -153,7 +156,7 @@ def verify_runtime_contract(root, variant="control"):
               if line.strip() and not line.lstrip().startswith("#")]
     if len(labels) != SELECTION_LABELS:
         raise RuntimeError("plain-control syscall selection count mismatch")
-    if not {row["test"] for row in EXCLUSIONS} <= set(labels):
+    if not {row["test"] for row in MUSL_OMISSIONS} <= set(labels):
         raise RuntimeError("a documented musl exclusion is absent from selection")
     setup = root / "plain-control-setup.sh"
     if not setup.is_file() or not (setup.stat().st_mode & 0o111):
@@ -208,9 +211,10 @@ def create(args):
         raise RuntimeError("libc and UAPI digests must be SHA-256 values")
     config = VARIANTS[args.variant]
     common.verify_supplemental_tests(root)
-    fmtmsg = root / "testcases/bin/fmtmsg01"
-    if not fmtmsg.is_file() or not fmtmsg.stat().st_mode & 0o111:
-        raise RuntimeError("plain payload requires executable fmtmsg01")
+    for name in ("fmtmsg01", "timer_create01"):
+        binary = root / "testcases/bin" / name
+        if not binary.is_file() or not binary.stat().st_mode & 0o111:
+            raise RuntimeError(f"plain payload requires executable {name}")
     labels, elf_count, elf_types = verify_runtime_contract(root, args.variant)
     name = config["archive"]
     output.mkdir(parents=True, exist_ok=True)
@@ -218,6 +222,8 @@ def create(args):
     if archive.exists() or (output / f"{name}.manifest.json").exists():
         raise RuntimeError(f"refusing to overwrite existing variant {name}")
     deterministic_archive(root, archive)
+    files = common.inventory(root)
+    omissions, skip_pattern = musl_exclusions(files)
     manifest = {
         "schema": 1,
         "status": "PASS",
@@ -239,8 +245,8 @@ def create(args):
                     "interpreter": None, "svm_note": False,
                     "checked_elf_files": elf_count},
         "supported_runtime_profiles": config["profiles"],
-        "justified_musl_exclusions": EXCLUSIONS,
-        "runtime_skip_pattern": RUNTIME_SKIP_PATTERN,
+        "justified_musl_exclusions": omissions,
+        "runtime_skip_pattern": skip_pattern,
         "files": common.inventory(root, normalize_modes=True),
         "archive": {"name": name, "sha256": common.digest(archive)},
     }
@@ -290,9 +296,7 @@ def verify(archive, manifest_path):
             not common.is_hex_digest(manifest["uapi_sha256"], 64) or
             manifest["build_flags"] != config["build_flags"] or
             manifest["supported_runtime_profiles"] != config["profiles"] or
-            (manifest["justified_musl_exclusions"], manifest["runtime_skip_pattern"]) != (
-                (EXCLUSIONS, RUNTIME_SKIP_PATTERN) if "testcases/bin/fmtmsg01" in manifest["files"]
-                else ([LEGACY_FMTMSG_EXCLUSION, *EXCLUSIONS], LEGACY_SKIP_PATTERN)) or
+            (manifest["justified_musl_exclusions"], manifest["runtime_skip_pattern"]) != musl_exclusions(manifest["files"]) or
             set(elf_abi) != {"class", "machine", "type_counts", "static_pie",
                              "static_non_pie_files", "nommu_pie_files",
                              "interpreter", "svm_note", "checked_elf_files"} or
