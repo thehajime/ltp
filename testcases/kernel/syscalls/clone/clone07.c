@@ -26,7 +26,6 @@ static int do_child(void *arg LTP_ATTRIBUTE_UNUSED)
 static void verify_clone(void)
 {
 	int status;
-	pid_t pid = 0;
 
 	TST_EXP_PID_SILENT(ltp_clone(SIGCHLD, do_child, NULL, CHILD_STACK_SIZE,
 				child_stack));
@@ -34,7 +33,7 @@ static void verify_clone(void)
 	if (!TST_PASS)
 		return;
 
-	SAFE_WAITPID(pid, &status, 0);
+	SAFE_WAITPID(TST_RET, &status, 0);
 
 	if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
 		tst_res(TPASS, "Using return in child will not cause abnormal exit");
