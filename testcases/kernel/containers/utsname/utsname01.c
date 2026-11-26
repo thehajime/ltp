@@ -21,12 +21,12 @@ static void run(void)
 
 	if (!SAFE_FORK()) {
 		SAFE_GETHOSTNAME(hostname1, HOST_NAME_MAX);
-		return;
+		_exit(0);
 	}
 
 	if (!SAFE_FORK()) {
 		SAFE_GETHOSTNAME(hostname2, HOST_NAME_MAX);
-		return;
+		_exit(0);
 	}
 
 	tst_reap_children();
