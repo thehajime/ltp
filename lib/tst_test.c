@@ -1669,6 +1669,13 @@ static void do_setup(int argc, char *argv[])
 		prepare_and_mount_hugetlb_fs();
 
 	if (tst_test->needs_device && !context->mntpoint_mounted) {
+		const char *kconfig = getenv("KCONFIG_PATH");
+
+		/* A loop backing file may exceed ramfs before device discovery. */
+		if (!access(kconfig ? kconfig : "/proc/config.gz", R_OK) &&
+		    tst_kconfig_get("CONFIG_BLOCK") == 'n')
+			tst_brk(TCONF, "Test requires kernel block device support");
+
 		tdev.dev = tst_acquire_device_(NULL, tst_test->dev_min_size);
 
 		if (!tdev.dev)
