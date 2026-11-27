@@ -12,6 +12,7 @@
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/poll.h>
+#include <sys/mman.h>
 
 #include "tst_test.h"
 #include "lapi/fcntl.h"
@@ -23,7 +24,8 @@
 #define TESTFILE "vmsplice_test_file"
 
 static int fd_out;
-static char buffer[TEST_BLOCK_SIZE];
+static char nommu_buffer[TEST_BLOCK_SIZE];
+static char *buffer;
 
 static void check_file(void)
 {
@@ -100,11 +102,21 @@ static void setup(void)
 	int i;
 
 	for (i = 0; i < TEST_BLOCK_SIZE; i++)
-		buffer[i] = i & 0xff;
+		nommu_buffer[i] = i & 0xff;
+
+	buffer = nommu_buffer;
+	/* On MMU, vmsplice() needs a VMA-backed source for GUP. */
+	if (!tst_is_nommu()) {
+		buffer = SAFE_MMAP(NULL, TEST_BLOCK_SIZE, PROT_READ | PROT_WRITE,
+				   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		memcpy(buffer, nommu_buffer, TEST_BLOCK_SIZE);
+	}
 }
 
 static void cleanup(void)
 {
+	if (buffer && buffer != nommu_buffer)
+		SAFE_MUNMAP(buffer, TEST_BLOCK_SIZE);
 	if (fd_out > 0)
 		SAFE_CLOSE(fd_out);
 }
