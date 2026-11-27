@@ -94,8 +94,13 @@ def verify_root(root):
             if line.strip() and not line.lstrip().startswith("#")]
     if len(rows) != 1552:
         raise ValueError("wide syscall selection must contain 1552 labels")
+    # These security-suite commands are outside the plain ARM build target.
+    unbuilt_security = {"dirtyc0w", "dirtyc0w_shmem", "dirtypipe", "prot_hsymlinks"}
+    unbuilt_present = {name for name in unbuilt_security
+                       if not (root / "testcases/bin" / name).is_file()}
     missing = sorted({line.split()[1] for line in rows
                       if len(line.split()) > 1 and
+                      line.split()[1] not in unbuilt_security and
                       not (root / "testcases/bin" / line.split()[1]).is_file()})
     if missing:
         raise ValueError("syscall selection commands are missing: " +
@@ -118,7 +123,7 @@ def verify_root(root):
                     count += 1
     if not count:
         raise ValueError("no FDPIC ELFs found")
-    return rows, count
+    return rows, count, sorted(unbuilt_present)
 
 
 def archive_tree(root, output):
@@ -140,7 +145,7 @@ def create(args):
     root, output = args.root.resolve(), args.output.resolve()
     if output.exists(): raise ValueError("output directory must be fresh")
     verify_full_selection(root)
-    rows, elf_count = verify_root(root)
+    rows, elf_count, unbuilt = verify_root(root)
     output.mkdir(parents=True)
     name = "ltp-plain-arm.tar.gz"
     archive = output / name
@@ -153,6 +158,7 @@ def create(args):
                 "selection": {"path": "runtest/syscalls", "labels": len(rows),
                               "sha256": SYSCALLS_SHA256},
                 "supplemental_commands": list(EXTRA),
+                "unbuilt_selection_commands": unbuilt,
                 "nommu_fork_skip_patterns": list(SKIP_PATTERNS),
                 "elf_abi": {"class": "ELF32", "machine": "ARM", "type": "ET_DYN",
                             "interpreter": "/lib/ld-uClibc.so.0", "svm_note": False,
@@ -176,9 +182,11 @@ def verify(archive, manifest_path):
         root = Path(temp) / "ltp"
         if "runtest/full" in manifest["files"]:
             verify_full_selection(root)
-        _, count = verify_root(root)
+        _, count, unbuilt = verify_root(root)
         if count != manifest["elf_abi"]["checked_elf_files"]:
             raise ValueError("ELF count mismatch")
+        if unbuilt != manifest["unbuilt_selection_commands"]:
+            raise ValueError("unbuilt selection commands mismatch")
         if inventory(root) != manifest["files"]:
             raise ValueError("payload inventory mismatch")
     return manifest
