@@ -11,6 +11,7 @@
  */
 
 #include <ulimit.h>
+#include <limits.h>
 #include "tst_test.h"
 
 static void run(void)
@@ -23,6 +24,8 @@ static void run(void)
 		return;
 
 	current_fsize = TST_RET;
+	if (current_fsize > LONG_MAX / 512)
+		current_fsize = LONG_MAX / 512;
 
 	TST_EXP_POSITIVE(ulimit(UL_SETFSIZE, current_fsize),
 			 "ulimit(UL_SETFSIZE, %ld) (same value)", current_fsize);
