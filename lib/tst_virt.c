@@ -47,6 +47,24 @@ static int is_kvm(void)
 	return found;
 }
 
+static int is_uml(void)
+{
+	FILE *cpuinfo;
+	char line[64];
+	int found = 0;
+
+	cpuinfo = SAFE_FOPEN(NULL, "/proc/cpuinfo", "r");
+	while (fgets(line, sizeof(line), cpuinfo) != NULL) {
+		if (strstr(line, "vendor_id") && strstr(line, "User Mode Linux")) {
+			found = 1;
+			break;
+		}
+	}
+
+	SAFE_FCLOSE(NULL, cpuinfo);
+	return found;
+}
+
 static int is_xen(void)
 {
 	char hypervisor_type[4];
@@ -171,7 +189,7 @@ int tst_is_virt(int virt_type)
 
 	switch (virt_type) {
 	case VIRT_ANY:
-		return is_xen() || is_kvm() || is_ibmz(VIRT_IBMZ);
+		return is_xen() || is_kvm() || is_ibmz(VIRT_IBMZ) || is_uml();
 	case VIRT_XEN:
 		return is_xen();
 	case VIRT_KVM:
@@ -181,9 +199,10 @@ int tst_is_virt(int virt_type)
 	case VIRT_IBMZ_ZVM:
 		return is_ibmz(virt_type);
 	case VIRT_HYPERV:
-	case VIRT_UML:
 	case VIRT_OTHER:
 		return 0;
+	case VIRT_UML:
+		return is_uml();
 	}
 
 	tst_brkm(TBROK, NULL, "invalid virt_type flag: %d", virt_type);

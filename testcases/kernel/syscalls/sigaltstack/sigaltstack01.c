@@ -75,6 +75,7 @@
 #include <ucontext.h>
 #include <errno.h>
 
+#include "lapi/mmap.h"
 #include "test.h"
 
 char *TCID = "sigaltstack01";
@@ -200,10 +201,13 @@ void setup(void)
 	got_signal = 0;
 	main_stk = addr;
 
-	/* Allocate memory for the alternate stack */
-	if ((sigstk.ss_sp = malloc(SIGSTKSZ)) == NULL) {
+	/* SVM requires alternate stacks to have contiguous physical backing. */
+	sigstk.ss_sp = mmap(NULL, SIGSTKSZ, PROT_READ | PROT_WRITE,
+			    MAP_PRIVATE | MAP_ANONYMOUS | MAP_STACK_SEGMENT,
+			    -1, 0);
+	if (sigstk.ss_sp == MAP_FAILED) {
 		tst_brkm(TFAIL, cleanup,
-			 "could not allocate memory for the alternate stack");
+			 "could not map the alternate stack, errno=%d", errno);
 	}
 }
 
@@ -233,6 +237,7 @@ void sig_handler(int n)
 void cleanup(void)
 {
 
-	free(sigstk.ss_sp);
+	if (sigstk.ss_sp && sigstk.ss_sp != MAP_FAILED)
+		munmap(sigstk.ss_sp, SIGSTKSZ);
 
 }
