@@ -40,9 +40,9 @@ ARM_EXTRA_RUNFILE = "".join(selection + "\n"
 
 SVM_ABI = {
     "x86_64": {"elf_class": 2, "machine": 62, "era": 2, "abi": 208,
-               "interpreter": b"/svm-loader.so\0"},
+               "interpreters": (b"/svm-loader.so\0", b"/lib/ld-musl-x86_64.so.1\0")},
     "arm": {"elf_class": 1, "machine": 40, "era": 2, "abi": 48,
-            "interpreter": b"/lib/ld-uClibc.so.0\0"},
+            "interpreters": (b"/lib/ld-uClibc.so.0\0",)},
 }
 
 
@@ -151,7 +151,8 @@ def verify_svm_elf(path, architecture):
                     notes.append(data[desc_start:end])
                 position = (end + 3) & ~3
         abi_note = struct.pack("<II", expected["era"], expected["abi"])
-        if notes != [abi_note] or interpreters != [expected["interpreter"]]:
+        if (notes != [abi_note] or len(interpreters) != 1 or
+                interpreters[0] not in expected["interpreters"]):
             raise RuntimeError(f"SVM ABI/interpreter mismatch: {path.name}")
 
 
