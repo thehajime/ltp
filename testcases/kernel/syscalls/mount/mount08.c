@@ -61,6 +61,7 @@ static void setup(void)
 static struct tst_test test = {
 	.setup = setup,
 	.test_all = run,
+	.min_kver = "6.12",
 	.needs_root = 1,
 	.mntpoint = MNTPOINT,
 	.tags = (const struct tst_tag[]) {
