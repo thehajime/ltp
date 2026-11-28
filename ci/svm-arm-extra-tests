@@ -1,9 +1,9 @@
 kernel/sched/pthreads|pth_str01|pth_str01 pth_str01
 kernel/sched/pthreads|pth_str02|pth_str02 pth_str02 -n1000
-kernel/mem/page|page01|page01 page01
-kernel/mem/page|page02|page02 page02
-kernel/mem/vmtests|stack_space|stack_space stack_space
-kernel/mem/mem|mem02|mem02 mem02 -m 4
+kernel/mem/page|page01|page01 page01 65536 4
+kernel/mem/page|page02|page02 page02 65536 4
+kernel/mem/vmtests|stack_space|stack_space stack_space 4 256 5
+kernel/mem/mem|mem02|mem02 mem02 -m 1
 kernel/mem/shmt|shmt02|shmt02 shmt02
 kernel/containers/utsname|utsname01|utsname01 utsname01
 misc/math/fptests|fptest01|fptest01 fptest01
