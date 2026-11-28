@@ -113,15 +113,10 @@ cp runtest/syscalls "$svm_output/install/opt/ltp/runtest/syscalls"
 
 profile_args=
 if [ "${SVM_ARM_PRIVATE_FORK:-0}" = 1 ]; then
-	sysroot=$(sh -c "$SVM_CC -print-sysroot")
-	[ -f "$sysroot/usr/lib/libsvm-id.a" ] || {
-		echo "Buildroot SVM runtime libsvm-id.a is missing from $sysroot" >&2; exit 2;
-	}
 	mkdir -p "$svm_output/install/opt/ltp/testcases/bin"
-	# Match the Buildroot SVM test profile: compiler plugin, era-2 note,
-	# matching uClibc sysroot, and the installed SVM runtime support archive.
+	# This standalone probe exercises fork/waitpid and has no SVM runtime calls.
 	$CC $CPPFLAGS $CFLAGS -Wl,-dynamic-linker,/lib/ld-uClibc.so.0 \
-		ci/svm-arm-fork-waitpid.c -L"$sysroot/usr/lib" -lsvm-id \
+		ci/svm-arm-fork-waitpid.c \
 		-o "$svm_output/install/opt/ltp/testcases/bin/svm-fork-waitpid"
 	profile_args="--profile arm-svm-private-fork --runner-source-sha256 $(sha256sum lib/tst_test.c | cut -d ' ' -f1)"
 fi
