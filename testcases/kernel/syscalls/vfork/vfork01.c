@@ -16,7 +16,7 @@
 
 static void run(void)
 {
-	char *p_cwd, *c_cwd;
+	char p_cwd[BUFSIZ], c_cwd[BUFSIZ];
 	mode_t p_mask, c_mask;
 	static uid_t p_ruid, p_euid, p_suid;
 	static gid_t p_rgid, p_egid, p_sgid;
@@ -26,7 +26,7 @@ static void run(void)
 	p_mask = umask(0);
 	umask(p_mask);
 
-	p_cwd = getcwd(NULL, BUFSIZ);
+	SAFE_GETCWD(p_cwd, sizeof(p_cwd));
 
 	SAFE_GETRESUID(&p_ruid, &p_euid, &p_suid);
 	SAFE_GETRESGID(&p_rgid, &p_egid, &p_sgid);
@@ -40,12 +40,10 @@ static void run(void)
 
 		TST_EXP_EQ_LI(p_mask, c_mask);
 
-		c_cwd = getcwd(NULL, BUFSIZ);
+		SAFE_GETCWD(c_cwd, sizeof(c_cwd));
 		SAFE_STAT(c_cwd, &c_cwd_stat);
 
 		TST_EXP_EQ_STR(p_cwd, c_cwd);
-		free(c_cwd);
-
 		TST_EXP_EQ_LI(p_cwd_stat.st_ino, c_cwd_stat.st_ino);
 		TST_EXP_EQ_LI(p_cwd_stat.st_dev, c_cwd_stat.st_dev);
 
@@ -65,7 +63,6 @@ static void run(void)
 
 	tst_reap_children();
 
-	free(p_cwd);
 }
 
 static struct tst_test test = {
