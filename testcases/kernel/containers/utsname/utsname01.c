@@ -4,51 +4,57 @@
  */
 
 /*\
- * Clone two plain processes and check if both read the same hostname.
+ * Fork two processes and check if both read the same hostname.
  */
 
 #define _GNU_SOURCE
 
 #include "tst_test.h"
 
-static char *hostname1;
-static char *hostname2;
+static char hostname1[HOST_NAME_MAX];
+static char hostname2[HOST_NAME_MAX];
+
+static void child_hostname(int fd)
+{
+	char hostname[HOST_NAME_MAX] = {};
+
+	if (gethostname(hostname, sizeof(hostname)) ||
+	    write(fd, hostname, sizeof(hostname)) != sizeof(hostname))
+		_exit(1);
+
+	_exit(0);
+}
+
+static void read_child_hostname(char *hostname)
+{
+	int pipefd[2], status;
+	pid_t pid;
+
+	SAFE_PIPE(pipefd);
+	pid = SAFE_FORK();
+	if (!pid) {
+		close(pipefd[0]);
+		child_hostname(pipefd[1]);
+	}
+
+	SAFE_CLOSE(pipefd[1]);
+	SAFE_WAITPID(pid, &status, 0);
+	if (!WIFEXITED(status) || WEXITSTATUS(status))
+		tst_brk(TBROK, "Child failed to report its hostname");
+
+	SAFE_READ(1, pipefd[0], hostname, HOST_NAME_MAX);
+	SAFE_CLOSE(pipefd[0]);
+}
 
 static void run(void)
 {
-	memset(hostname1, 0, HOST_NAME_MAX);
-	memset(hostname2, 0, HOST_NAME_MAX);
-
-	if (!SAFE_FORK()) {
-		SAFE_GETHOSTNAME(hostname1, HOST_NAME_MAX);
-		_exit(0);
-	}
-
-	if (!SAFE_FORK()) {
-		SAFE_GETHOSTNAME(hostname2, HOST_NAME_MAX);
-		_exit(0);
-	}
-
-	tst_reap_children();
+	read_child_hostname(hostname1);
+	read_child_hostname(hostname2);
 
 	TST_EXP_PASS(strcmp(hostname1, hostname2));
 }
 
-static void setup(void)
-{
-	hostname1 = SAFE_MMAP(NULL, HOST_NAME_MAX, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-	hostname2 = SAFE_MMAP(NULL, HOST_NAME_MAX, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-}
-
-static void cleanup(void)
-{
-	SAFE_MUNMAP(hostname1, HOST_NAME_MAX);
-	SAFE_MUNMAP(hostname2, HOST_NAME_MAX);
-}
-
 static struct tst_test test = {
 	.test_all = run,
-	.setup = setup,
-	.cleanup = cleanup,
 	.forks_child = 1,
 };
