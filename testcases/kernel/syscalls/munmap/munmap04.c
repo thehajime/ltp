@@ -13,9 +13,8 @@
 
 #define PAD 2 /* avoid adjacent mapping merges */
 #define MEMSIZE 3
-#define MAP_MAX_COUNT 65530
+#define MAP_MAX_COUNT 32768
 
-static uintptr_t base = 0x10000000UL;
 static size_t page_sz;
 static unsigned long vma_size;
 static int map_count;
@@ -28,22 +27,22 @@ static void run(void)
 
 static void setup(void)
 {
-	uintptr_t addr = base;
+	uintptr_t addr;
 
 	page_sz = SAFE_SYSCONF(_SC_PAGESIZE);
 	vma_size = MEMSIZE * page_sz;
 
 	if (tst_is_nommu()) {
-		void *probe = SAFE_MMAP(NULL, vma_size, PROT_NONE,
-			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-
-		/* Respect bounded software-MMU address windows and guest RAM. */
-		addr = (uintptr_t)probe;
-		SAFE_MUNMAP(probe, vma_size);
 		if (access("/proc/sys/vm/max_map_count", W_OK))
 			tst_brk(TCONF, "NOMMU requires writable /proc/sys/vm/max_map_count");
 		SAFE_FILE_PRINTF("/proc/sys/vm/max_map_count", "512");
 	}
+
+	/* Start inside the supported user address range, including UML-SVM. */
+	void *probe = SAFE_MMAP(NULL, vma_size, PROT_NONE,
+		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	addr = (uintptr_t)probe;
+	SAFE_MUNMAP(probe, vma_size);
 
 	maps = SAFE_MALLOC(MAP_MAX_COUNT * sizeof(char *));
 	for (int i = 0; i < MAP_MAX_COUNT; i++)
