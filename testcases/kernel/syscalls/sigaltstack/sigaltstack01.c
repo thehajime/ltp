@@ -78,6 +78,10 @@
 #include "lapi/mmap.h"
 #include "test.h"
 
+#if defined(__arm__) && defined(__ARCH_USE_SVM__)
+extern void *sv_virt2phys(const void *addr, size_t size);
+#endif
+
 char *TCID = "sigaltstack01";
 int TST_TOTAL = 1;
 
@@ -96,6 +100,7 @@ int main(int ac, char **av)
 {
 	int lc;
 	void *alt_stk;		/* address of alternate stack for signal */
+	void *alt_begin, *main_addr;
 
 	tst_parse_opts(ac, av, NULL, NULL);
 
@@ -133,6 +138,14 @@ int main(int ac, char **av)
 
 			got_signal = 0;
 			alt_stk = addr;
+			alt_begin = sigstk.ss_sp;
+			main_addr = main_stk;
+#if defined(__arm__) && defined(__ARCH_USE_SVM__)
+			/* Compare native stack addresses in the same physical domain. */
+			alt_stk = sv_virt2phys(alt_stk, 1);
+			main_addr = sv_virt2phys(main_addr, 1);
+			alt_begin = sv_virt2phys(alt_begin, SIGSTKSZ);
+#endif
 
 			/*
 			 * First,
@@ -143,14 +156,14 @@ int main(int ac, char **av)
 			 * Check that main_stk is outside the
 			 * alternate stk boundaries.
 			 */
-			if ((alt_stk < sigstk.ss_sp) ||
-			    (alt_stk > (sigstk.ss_sp + SIGSTKSZ))) {
+			if ((alt_stk < alt_begin) ||
+			    (alt_stk > (alt_begin + SIGSTKSZ))) {
 				tst_resm(TFAIL,
 					 "alt. stack is not within the "
 					 "alternate stk boundaries");
-			} else if ((main_stk >= sigstk.ss_sp) &&
-				   (main_stk <=
-				    (sigstk.ss_sp + SIGSTKSZ))) {
+			} else if ((main_addr >= alt_begin) &&
+				   (main_addr <=
+				    (alt_begin + SIGSTKSZ))) {
 				tst_resm(TFAIL,
 					 "main stk. not outside the "
 					 "alt. stack boundaries");
