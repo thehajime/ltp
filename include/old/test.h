@@ -150,7 +150,10 @@ pid_t tst_fork(void);
 /* Strict POSIX feature profiles can hide the libc declaration. */
 extern pid_t fork(void);
 extern pid_t vfork(void);
+/* Legacy callers must use the runner's SVM private fork profile too. */
+#ifndef LTP_SVM_PRIVATE_FORK
 #define fork() (tst_is_nommu() ? vfork() : fork())
+#endif
 
 /* lib/tst_res.c */
 /*

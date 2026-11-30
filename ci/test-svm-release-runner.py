@@ -5,6 +5,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -85,6 +87,44 @@ class ContractTests(unittest.TestCase):
                 self.save()
                 with self.assertRaisesRegex(RuntimeError, "toolchain mount"):
                     runner.load_contract(self.root, "x86_64")
+
+
+class LegacyForkTests(unittest.TestCase):
+    def test_private_profile_never_selects_vfork(self):
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler, "A host C compiler is required")
+        include = Path(__file__).resolve().parents[1] / "include"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config.h").write_text("")
+            source = root / "fork-choice.c"
+            source.write_text('''
+#include "test.h"
+static volatile int nommu;
+int tst_is_nommu(void) { return nommu; }
+pid_t (fork)(void) { return 123; }
+pid_t vfork(void) { return 456; }
+int main(void)
+{
+    nommu = 0;
+    if (fork() != 123) return 1;
+    nommu = 1;
+    if (fork() != EXPECT_NOMMU) return 2;
+    return 0;
+}
+''')
+            for private in (False, True):
+                with self.subTest(private=private):
+                    binary = root / "fork-choice"
+                    command = [compiler, "-D_GNU_SOURCE", "-O0", "-fno-builtin",
+                               "-I" + str(root), "-I" + str(include),
+                               "-I" + str(include / "old"),
+                               "-DEXPECT_NOMMU=" + ("123" if private else "456")]
+                    if private:
+                        command.append("-DLTP_SVM_PRIVATE_FORK=1")
+                    subprocess.run(command + [str(source), "-o", str(binary)],
+                                   check=True, capture_output=True, text=True)
+                    subprocess.run([str(binary)], check=True)
 
 
 if __name__ == "__main__":
