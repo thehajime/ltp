@@ -17,6 +17,7 @@
 #include <sys/time.h>
 
 #include "tst_test.h"
+#include "tst_memutils.h"
 #include "futextest.h"
 #include "lapi/futex.h"
 
@@ -86,7 +87,8 @@ static void verify_futex_cmp_requeue(unsigned int n)
 {
 	struct futex_test_variants *tv = &variants[tst_variant];
 	int num_requeues = 0, num_waits = 0, num_total = 0;
-	int i, status, spurious, woken_up;
+	int i, j, status, spurious, woken_up;
+	long long available;
 	struct tcase *tc = &tcases[n];
 	int pid[tc->num_waiters];
 	int exp_ret = tc->set_wakes + tc->set_requeues;
@@ -94,6 +96,18 @@ static void verify_futex_cmp_requeue(unsigned int n)
 	tst_atomic_store(0, &sd->spurious);
 	tst_atomic_store(0, &sd->test_done);
 	for (i = 0; i < tc->num_waiters; i++) {
+		/* Leave room for the harness and for reclaiming the children. */
+		available = tst_available_mem();
+		if (available < 16 * 1024) {
+			for (j = 0; j < i; j++)
+				SAFE_KILL(pid[j], SIGKILL);
+			for (j = 0; j < i; j++)
+				SAFE_WAITPID(pid[j], NULL, 0);
+			tst_res(TCONF, "Insufficient memory for %d waiters: "
+				"created %d, available %lld KiB",
+				tc->num_waiters, i, available);
+			return;
+		}
 		pid[i] = SAFE_FORK();
 		if (!pid[i])
 			do_child();
