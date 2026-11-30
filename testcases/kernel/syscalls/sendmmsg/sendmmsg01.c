@@ -63,6 +63,12 @@ static void setup(void)
 {
 	struct sockaddr_in addr;
 	unsigned int port = TST_GET_UNUSED_PORT(AF_INET, SOCK_DGRAM);
+	snd1 = tst_iovec_alloc((int[]){3, 3, -1});
+	snd2 = tst_iovec_alloc((int[]){6, -1});
+	rcv1 = tst_iovec_alloc((int[]){6, -1});
+	rcv2 = tst_iovec_alloc((int[]){5, -1});
+	snd_msg = tst_alloc(VLEN * sizeof(*snd_msg));
+	rcv_msg = tst_alloc(VLEN * sizeof(*rcv_msg));
 
 	send_sockfd = SAFE_SOCKET(AF_INET, SOCK_DGRAM, 0);
 	receive_sockfd = SAFE_SOCKET(AF_INET, SOCK_DGRAM, 0);
@@ -106,13 +112,4 @@ static struct tst_test test = {
 	.setup = setup,
 	.cleanup = cleanup,
 	.test_variants = ARRAY_SIZE(variants),
-	.bufs = (struct tst_buffers []) {
-		{&snd1, .iov_sizes = (int[]){3, 3, -1}},
-		{&snd2, .iov_sizes = (int[]){6, -1}},
-		{&rcv1, .iov_sizes = (int[]){6, -1}},
-		{&rcv2, .iov_sizes = (int[]){5, -1}},
-		{&snd_msg, .size = VLEN * sizeof(*snd_msg)},
-		{&rcv_msg, .size = VLEN * sizeof(*rcv_msg)},
-		{},
-	}
 };
