@@ -30,16 +30,26 @@ static int kconfig_skip_check(void)
 	return 0;
 }
 
-static const char *kconfig_path(char *path_buf, size_t path_buf_len)
+static const char *kconfig_path(char *path_buf, size_t path_buf_len,
+				const char *path_override)
 {
-	const char *path = getenv("KCONFIG_PATH");
+	const char *path = path_override ?: getenv("KCONFIG_PATH");
 	struct utsname un;
 
 	if (path) {
 		if (!access(path, F_OK))
 			return path;
 
-		tst_res(TWARN, "KCONFIG_PATH='%s' does not exist", path);
+		tst_res(TWARN, "%s='%s' does not exist",
+			path_override ? "LTP_SLOW_KCONFIG_PATH" : "KCONFIG_PATH",
+			path);
+		if (path_override) {
+			path = getenv("KCONFIG_PATH");
+			if (path && !access(path, F_OK))
+				return path;
+			if (path)
+				tst_res(TWARN, "KCONFIG_PATH='%s' does not exist", path);
+		}
 	}
 
 	if (!access("/proc/config.gz", F_OK))
@@ -77,12 +87,10 @@ static const char *kconfig_path(char *path_buf, size_t path_buf_len)
 
 static char is_gzip;
 
-static FILE *open_kconfig(void)
+static FILE *open_kconfig(const char *path)
 {
 	FILE *fp;
 	char buf[1064];
-	char path_buf[1024];
-	const char *path = kconfig_path(path_buf, sizeof(path_buf));
 
 	if (!path)
 		return NULL;
@@ -279,12 +287,13 @@ out:
 	return 0;
 }
 
-void tst_kconfig_read(struct tst_kconfig_var vars[], size_t vars_len)
+static void tst_kconfig_read_path(struct tst_kconfig_var vars[],
+				  size_t vars_len, const char *path)
 {
 	char line[128];
 	unsigned int vars_found = 0;
 
-	FILE *fp = open_kconfig();
+	FILE *fp = open_kconfig(path);
 	if (!fp)
 		tst_brk(TBROK, "Cannot parse kernel .config");
 
@@ -298,6 +307,17 @@ void tst_kconfig_read(struct tst_kconfig_var vars[], size_t vars_len)
 
 exit:
 	close_kconfig(fp);
+}
+
+void tst_kconfig_read(struct tst_kconfig_var vars[], size_t vars_len)
+{
+	char path_buf[1024];
+	const char *path = kconfig_path(path_buf, sizeof(path_buf), NULL);
+
+	if (!path)
+		tst_brk(TBROK, "Cannot parse kernel .config");
+
+	tst_kconfig_read_path(vars, vars_len, path);
 }
 
 static size_t array_len(const char *const kconfigs[])
@@ -740,18 +760,22 @@ int tst_has_slow_kconfig(void)
 {
 	unsigned int i;
 	char path_buf[1024];
+	const char *path;
 
 	if (slow_kconfig_cached)
 		return slow_kconfig_result;
 
 	slow_kconfig_cached = 1;
 
-	if (!kconfig_path(path_buf, sizeof(path_buf))) {
+	/* Avoid rescanning the full kernel config for every test binary. */
+	path = kconfig_path(path_buf, sizeof(path_buf),
+			    getenv("LTP_SLOW_KCONFIG_PATH"));
+	if (!path) {
 		slow_kconfig_result = 0;
 		return 0;
 	}
 
-	tst_kconfig_read(slow_kconfigs, ARRAY_SIZE(slow_kconfigs));
+	tst_kconfig_read_path(slow_kconfigs, ARRAY_SIZE(slow_kconfigs), path);
 
 	for (i = 0; i < ARRAY_SIZE(slow_kconfigs); i++) {
 		if (slow_kconfigs[i].choice == 'y') {
