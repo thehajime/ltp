@@ -29,6 +29,7 @@
 #include <setjmp.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
@@ -150,9 +151,15 @@ static int page_present(void *p)
 	return 0;
 }
 
+extern void __clear_cache(void *, void *);
+
 static void clear_cache(void *start, int len)
 {
-#ifdef HAVE_CLEAR_CACHE
+#if defined(__arm__) && defined(__FDPIC__)
+	/* Avoid the libgcc FDPIC call trampoline for this ARM private syscall. */
+	if (syscall(__ARM_NR_cacheflush, start, start + len, 0))
+		tst_brkm(TBROK | TERRNO, cleanup, "cacheflush failed");
+#elif defined(HAVE_CLEAR_CACHE)
 	__clear_cache(start, start + len);
 #else
 	tst_brkm(TCONF, cleanup, "compiler doesn't have __clear_cache()");
@@ -160,18 +167,26 @@ static void clear_cache(void *start, int len)
 }
 
 /*
- * To check for the ABI version, because ppc64le can technically use
- * function descriptors.
+ * ARM FDPIC and PPC64 ELFv1 use function descriptors.
+ * Check the PPC64 ABI because ppc64le can also use descriptors.
  */
 #if defined(__powerpc64__) && (!defined(_CALL_ELF) || _CALL_ELF < 2)
 #define USE_FUNCTION_DESCRIPTORS
+#elif defined(__arm__) && defined(__FDPIC__)
+#define USE_FUNCTION_DESCRIPTORS
+#endif
+
+#if defined(__arm__) && defined(__ARCH_USE_SVM__)
+extern void *sv_virt2phys(const void *addr, size_t size);
 #endif
 
 #ifdef USE_FUNCTION_DESCRIPTORS
 typedef struct {
 	uintptr_t entry;
 	uintptr_t toc;
+#ifndef __FDPIC__
 	uintptr_t env;
+#endif
 } func_descr_t;
 #endif
 
@@ -235,8 +250,14 @@ static void testfunc_protexec(void)
 		 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 #ifdef USE_FUNCTION_DESCRIPTORS
-	func_descr_t opd;
+	func_descr_t opd = *(func_descr_t *)&exec_func;
 	opd.entry = (uintptr_t)get_func(p, &func_page_offset);
+	if (!opd.entry)
+		goto out;
+#if defined(__arm__) && defined(__ARCH_USE_SVM__)
+	/* Native instruction fetch uses the copied page's physical address. */
+	opd.entry = (uintptr_t)sv_virt2phys((void *)opd.entry, 1);
+#endif
 	func = (func_ptr_t)&opd;
 #else
 	func = get_func(p, &func_page_offset);
