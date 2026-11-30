@@ -17,7 +17,7 @@ import svm_release_payload as payload
 
 def note_elf(architecture, interpreter=None, abi=None):
     expected = payload.SVM_ABI[architecture]
-    interpreter = interpreter or expected["interpreter"]
+    interpreter = interpreter or expected["interpreters"][0]
     abi = abi or struct.pack("<II", expected["era"], expected["abi"])
     note = struct.pack("<III", 4, len(abi), 1) + b"SVM\0" + abi
     note += b"\0" * ((-len(note)) % 4)
@@ -157,8 +157,9 @@ class PayloadTests(unittest.TestCase):
     def test_svm_abi_is_required_for_both_architectures(self):
         for architecture in ("x86_64", "arm"):
             path = self.directory / f"{architecture}.elf"
-            path.write_bytes(note_elf(architecture))
-            payload.verify_svm_elf(path, architecture)
+            for interpreter in payload.SVM_ABI[architecture]["interpreters"]:
+                path.write_bytes(note_elf(architecture, interpreter=interpreter))
+                payload.verify_svm_elf(path, architecture)
             path.write_bytes(note_elf(architecture, abi=b"bad-note"))
             with self.assertRaisesRegex(RuntimeError, "SVM ABI"):
                 payload.verify_svm_elf(path, architecture)
