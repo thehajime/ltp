@@ -77,7 +77,7 @@ cd "$svm_output/source"
 make autotools > "$svm_output/autotools.log" 2>&1
 compiler=$(sh -c "$SVM_CC --version" | sed -n '1p')
 printf '%s\n' "$compiler" > "$svm_output/compiler.log"
-export CC="ccache $SVM_CC" CFLAGS="-O2 -g -fplugin=$SVM_PLUGIN"
+export CC="ccache $SVM_CC" CFLAGS="-std=gnu11 -O2 -g -fplugin=$SVM_PLUGIN"
 export CPPFLAGS="${SVM_CPPFLAGS:-}"
 if [ "${SVM_ARM_PRIVATE_FORK:-0}" = 1 ]; then
 	[ "$SVM_ARCH" = arm ] || {
