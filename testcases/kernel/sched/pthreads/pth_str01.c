@@ -35,6 +35,7 @@
 #include <string.h>
 #include <errno.h>
 #include <stdint.h>
+#include <limits.h>
 #include <sys/types.h>
 #include "test.h"
 #include "pth_str01.h"
@@ -545,6 +546,7 @@ int doit(c_info * parent)
 int main(int argc, char *argv[])
 {
 	int rc, ind, total;
+	size_t stacksize = 64 * 1024;
 	pthread_t root_thread;
 
 	parse_args(argc, argv);
@@ -646,6 +648,14 @@ int main(int argc, char *argv[])
 	if ((rc = pthread_attr_init(&attr))) {
 		tst_resm(TINFO, "pthread_attr_init: %s", strerror(rc));
 		testexit(17);
+	}
+
+	/* These threads only coordinate; large default stacks waste NoMMU RAM. */
+	if (stacksize < PTHREAD_STACK_MIN)
+		stacksize = PTHREAD_STACK_MIN;
+	if ((rc = pthread_attr_setstacksize(&attr, stacksize))) {
+		tst_resm(TINFO, "pthread_attr_setstacksize: %s", strerror(rc));
+		testexit(19);
 	}
 
 	/*
