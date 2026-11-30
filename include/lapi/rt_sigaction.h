@@ -66,6 +66,11 @@ static void __attribute__((naked, used)) ltp_restore_rt_x86_64(void)
 
 #endif /* __x86_64__ */
 
+#if defined(__arm__) && defined(__FDPIC__) && defined(__UCLIBC__)
+extern void __default_sa_restorer(void);
+extern void __default_rt_sa_restorer(void);
+#endif
+
 #ifdef __sparc__
 # if defined __arch64__ || defined __sparcv9
 
@@ -173,6 +178,15 @@ static int ltp_rt_sigaction(int signum, const struct sigaction *act,
 #else
 	kact.sa_restorer = restore_rt;
 #endif
+#endif
+
+#if defined(__arm__) && defined(__FDPIC__) && defined(__UCLIBC__)
+	/* FDPIC stacks may be non-executable; use libc's text restorer. */
+	if (act && act != INVAL_SA_PTR) {
+		kact.sa_restorer = (kact.sa_flags & SA_SIGINFO) ?
+			__default_rt_sa_restorer : __default_sa_restorer;
+		kact.sa_flags |= 0x04000000; /* SA_RESTORER */
+	}
 #endif
 
 #ifdef __sparc__
