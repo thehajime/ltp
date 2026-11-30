@@ -7,6 +7,8 @@ svm_source=${1:?source archive required}
 svm_output=${2:?output directory required}
 : "${SVM_ARCH:?x86_64 or arm required}"
 : "${SVM_CC:?target compiler command required}"
+: "${SVM_PLUGIN:?matching SVM compiler plugin required}"
+[ -f "$SVM_PLUGIN" ] || { echo "SVM plugin not found: $SVM_PLUGIN" >&2; exit 2; }
 : "${SVM_HOST:?configure host tuple required}"
 : "${SVM_SOURCE_COMMIT:?full source commit required}"
 : "${SVM_LIBC_SHA256:?libc SHA-256 required}"
@@ -75,9 +77,8 @@ cd "$svm_output/source"
 make autotools > "$svm_output/autotools.log" 2>&1
 compiler=$(sh -c "$SVM_CC --version" | sed -n '1p')
 printf '%s\n' "$compiler" > "$svm_output/compiler.log"
-export CC="ccache $SVM_CC" CFLAGS='-O2 -g'
+export CC="ccache $SVM_CC" CFLAGS="-O2 -g -fplugin=$SVM_PLUGIN"
 export CPPFLAGS="${SVM_CPPFLAGS:-}"
-export SVM_PLUGIN="${SVM_PLUGIN:-}"
 if [ "${SVM_ARM_PRIVATE_FORK:-0}" = 1 ]; then
 	[ "$SVM_ARCH" = arm ] || {
 		echo "the private-fork runner profile is ARM-only" >&2; exit 2;
