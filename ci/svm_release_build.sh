@@ -74,6 +74,7 @@ export CCACHE_DIR CCACHE_BASEDIR=/ CCACHE_COMPILERCHECK=content CCACHE_UMASK=002
 
 tar -C "$svm_output/source" --strip-components=1 -xf "$svm_source"
 cd "$svm_output/source"
+python3 ci/exclude-release-reproducers.py "$PWD"
 make autotools > "$svm_output/autotools.log" 2>&1
 compiler=$(sh -c "$SVM_CC --version" | sed -n '1p')
 printf '%s\n' "$compiler" > "$svm_output/compiler.log"

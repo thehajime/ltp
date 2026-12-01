@@ -47,6 +47,7 @@ cd "$output/source"
 # Match ci/alpine.sh: musl does not expose these interfaces used by the tests.
 rm -f testcases/kernel/syscalls/timer_create/timer_create03.c
 
+python3 ci/exclude-release-reproducers.py "$PWD"
 make autotools > "$output/autotools.log" 2>&1
 compiler=$(gcc --version | sed -n '1p')
 printf '%s\n' "$compiler" > "$output/compiler.log"

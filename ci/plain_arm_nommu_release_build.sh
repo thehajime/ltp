@@ -20,6 +20,7 @@ wrapper_obj="$output/plain_arm_nommu_fork.o"
 "$PLAIN_ARM_CC" -O2 -fPIE -c "$fork_wrapper" -o "$wrapper_obj"
 
 cd "$source_dir"
+python3 ci/exclude-release-reproducers.py "$PWD"
 make autotools > "$output/logs/autotools.log" 2>&1
 export CC="$PLAIN_ARM_CC" HOSTCC=gcc CFLAGS='-O2 -g -fPIE'
 export LDFLAGS="$wrapper_obj -L$source_dir/lib"
