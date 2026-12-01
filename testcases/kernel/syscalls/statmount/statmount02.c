@@ -41,7 +41,7 @@ static void run(void)
 	TST_EXP_EQ_LI(st_mount->size, sizeof(struct statmount));
 	TST_EXP_EQ_LI(st_mount->sb_dev_major, sx_mount->data.stx_dev_major);
 	TST_EXP_EQ_LI(st_mount->sb_dev_minor, sx_mount->data.stx_dev_minor);
-	TST_EXP_EQ_LI(st_mount->sb_magic, sf_mount->f_type);
+	TST_EXP_EQ_LU(st_mount->sb_magic, (unsigned long)sf_mount->f_type);
 	TST_EXP_EQ_LI(st_mount->sb_flags, MS_RDONLY);
 }
 
