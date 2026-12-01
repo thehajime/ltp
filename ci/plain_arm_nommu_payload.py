@@ -17,9 +17,6 @@ from svm_release_payload import verify_full_selection
 SYSCALLS_SHA256 = "4fea279e0f356321b4dd8e53b1de7b912b7d86397532742ed769624cb215ece3"
 EXTRA = ("fptest01", "mem02", "page01", "page02", "pth_str01",
          "pth_str02", "shmt02", "stack_space", "utsname01")
-SKIP_PATTERNS = tuple(line for line in Path(__file__).with_name(
-    "plain-arm-nommu-fork-skip").read_text().splitlines()
-                      if line and not line.startswith("#"))
 
 
 def digest(path):
@@ -159,7 +156,7 @@ def create(args):
                               "sha256": SYSCALLS_SHA256},
                 "supplemental_commands": list(EXTRA),
                 "unbuilt_selection_commands": unbuilt,
-                "nommu_fork_skip_patterns": list(SKIP_PATTERNS),
+                "nommu_fork_skip_patterns": [],
                 "elf_abi": {"class": "ELF32", "machine": "ARM", "type": "ET_DYN",
                             "interpreter": "/lib/ld-uClibc.so.0", "svm_note": False,
                             "checked_elf_files": elf_count},
