@@ -91,6 +91,9 @@ static void run(void)
 			sizeof(optval)));
 
 		if (TST_RET == -1) {
+			if (i == 0 && TST_ERR == ENOPROTOOPT)
+				tst_brk(TCONF | TTERRNO, "IPV6_ADDRFORM is not supported");
+
 			tst_res(TFAIL | TTERRNO,
 				"setsockopt(IPV6_ADDRFORM) failed");
 			return;
