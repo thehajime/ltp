@@ -25,6 +25,7 @@
 
 #include "tst_test.h"
 #include "tst_cpu.h"
+#include "tst_kconfig.h"
 #include "lapi/mmap.h"
 
 #define ADDR_LIMIT 0x80000000UL
@@ -33,12 +34,6 @@
 
 static void *addrs[MAX_CHUNKS];
 static size_t num_chunks;
-
-static void setup(void)
-{
-	if (tst_is_virt(VIRT_UML))
-		tst_brk(TCONF, "UML does not implement the host MAP_32BIT address limit");
-}
 
 static void cleanup(void)
 {
@@ -98,6 +93,14 @@ static void run(void)
 	}
 	SAFE_MUNMAP(TST_RET_PTR, CHUNK_SZ);
 
+	if (!num_chunks && tst_is_virt(VIRT_UML)) {
+		struct tst_kconfig_var svm = TST_KCONFIG_INIT("CONFIG_UML_SVM_GENERIC_MMU");
+
+		tst_kconfig_read(&svm, 1);
+		if (svm.choice == 'y')
+			tst_brk(TCONF, "UML SVM guest address space starts above 2GB");
+	}
+
 	if (!num_chunks)
 		tst_res(TFAIL, "failed to map any chunk with MAP_32BIT");
 	else
@@ -110,7 +113,6 @@ out:
 }
 
 static struct tst_test test = {
-	.setup = setup,
 	.cleanup = cleanup,
 	.test_all = run,
 	.supported_archs = (const char *const []){
