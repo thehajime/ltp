@@ -63,16 +63,6 @@ static void do_test(unsigned int i)
 	test_cases[i].testfunc(i);
 }
 
-static void setup(void)
-{
-	child_stack = SAFE_MALLOC(CHILD_STACK_SIZE);
-}
-
-static void cleanup(void)
-{
-	free(child_stack);
-}
-
 static long clone_child(const struct test_case *t)
 {
 	TEST(ltp_clone7(t->flags, t->do_child, NULL, CHILD_STACK_SIZE,
@@ -190,7 +180,9 @@ static int child_clone_thread(void *arg LTP_ATTRIBUTE_UNUSED)
 static struct tst_test test = {
 	.tcnt = ARRAY_SIZE(test_cases),
 	.test = do_test,
-	.setup = setup,
-	.cleanup = cleanup,
-	.forks_child = 1
+	.forks_child = 1,
+	.bufs = (struct tst_buffers []) {
+		{&child_stack, .stack_size = CHILD_STACK_SIZE},
+		{},
+	},
 };

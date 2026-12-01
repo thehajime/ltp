@@ -19,17 +19,10 @@ static const char sysctl_path[] = "/proc/sys/net/ipv4/conf/lo/tag";
 static const char sysctl_path_def[] = "/proc/sys/net/ipv4/conf/default/tag";
 static int flags = CLONE_NEWNET | CLONE_VM | SIGCHLD;
 
-static void setup(void)
-{
-	child_stack = SAFE_MALLOC(CHILD_STACK_SIZE);
-}
-
 static void cleanup(void)
 {
 	if (sysctl_net != -1)
 		SAFE_FILE_PRINTF(sysctl_path, "%d", sysctl_net);
-
-	free(child_stack);
 }
 
 static int newnet(void *arg LTP_ATTRIBUTE_UNUSED)
@@ -84,10 +77,13 @@ static void do_test(void)
 
 static struct tst_test test = {
 	.test_all = do_test,
-	.setup = setup,
 	.cleanup = cleanup,
 	.needs_root = 1,
 	.needs_kconfigs = (const char *const []) {
 		"CONFIG_NET_NS", "CONFIG_INET", "CONFIG_PROC_SYSCTL", NULL
+	},
+	.bufs = (struct tst_buffers []) {
+		{&child_stack, .stack_size = CHILD_STACK_SIZE},
+		{},
 	},
 };

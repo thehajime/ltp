@@ -54,6 +54,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/syscall.h>
 #include <sched.h>
@@ -118,9 +119,8 @@ int main(int ac, char **av)
 
 	setup();
 
-	child_stack = malloc(CHILD_STACK_SIZE);
-	if (child_stack == NULL)
-		tst_brkm(TBROK, cleanup, "Cannot allocate stack for child");
+	child_stack = SAFE_MMAP(cleanup, NULL, CHILD_STACK_SIZE,
+		PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_STACK, -1, 0);
 
 	for (lc = 0; TEST_LOOPING(lc); lc++) {
 		tst_count = 0;
@@ -172,7 +172,7 @@ int main(int ac, char **av)
 		}
 	}
 
-	free(child_stack);
+	SAFE_MUNMAP(cleanup, child_stack, CHILD_STACK_SIZE);
 
 	cleanup();
 	tst_exit();

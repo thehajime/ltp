@@ -87,7 +87,7 @@ static struct tst_test test = {
 	.tcnt = 7,
 	.bufs = (struct tst_buffers []) {
 		{&buf1, .size = BUF1_LEN},
-		{&buf2, .size = BUF2_LEN},
+		{&buf2, .stack_size = BUF2_LEN},
 		{&buf3, .size = BUF3_LEN},
 		{}
 	}

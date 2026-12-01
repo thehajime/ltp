@@ -30,15 +30,6 @@ static char *child_stack;
 static void setup(void)
 {
 	require_ns_file("/proc/self/ns/pid");
-
-	child_stack = ltp_alloc_stack(STACK_SIZE);
-	if (!child_stack)
-		tst_brk(TBROK|TERRNO, "stack alloc");
-}
-
-static void cleanup(void)
-{
-	free(child_stack);
 }
 
 static void test_ns_get_parent(void)
@@ -83,5 +74,8 @@ static struct tst_test test = {
 	.min_kver = "4.9",
 	.needs_kconfigs = (const char *[]) { "CONFIG_PID_NS", NULL },
 	.setup = setup,
-	.cleanup = cleanup,
+	.bufs = (struct tst_buffers []) {
+		{&child_stack, .stack_size = STACK_SIZE},
+		{},
+	},
 };

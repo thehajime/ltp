@@ -58,7 +58,7 @@ static struct tst_test test = {
 	.setup = setup,
 	.test_all = verify_clone,
 	.bufs = (struct tst_buffers []) {
-		{&child_stack, .size = CHILD_STACK_SIZE},
+		{&child_stack, .stack_size = CHILD_STACK_SIZE},
 		{},
 	},
 };

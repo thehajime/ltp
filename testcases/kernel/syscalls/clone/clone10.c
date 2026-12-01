@@ -80,13 +80,11 @@ static void verify_tls(void)
 
 static void setup(void)
 {
-	child_stack = SAFE_MALLOC(CHILD_STACK_SIZE);
 	init_tls();
 }
 
 static void cleanup(void)
 {
-	free(child_stack);
 	free_tls();
 }
 
@@ -99,5 +97,9 @@ static struct tst_test test = {
 		"aarch64",
 		"s390x",
 		NULL
-	}
+	},
+	.bufs = (struct tst_buffers []) {
+		{&child_stack, .stack_size = CHILD_STACK_SIZE},
+		{},
+	},
 };

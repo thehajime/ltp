@@ -13,6 +13,7 @@
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
@@ -116,7 +117,8 @@ static void test_flag(int clone_flag, int ns_flag, int (*fn) (void *arg))
 	void *child_stack;
 	int ret, status;
 
-	child_stack = SAFE_MALLOC(CHILD_STACK_SIZE);
+	child_stack = SAFE_MMAP(NULL, CHILD_STACK_SIZE, PROT_READ | PROT_WRITE,
+		MAP_PRIVATE | MAP_ANONYMOUS | MAP_STACK, -1, 0);
 
 	tst_res(TINFO, "creating child with clone_flag=0x%x, ns_flag=0x%x",
 		clone_flag, ns_flag);
@@ -126,7 +128,7 @@ static void test_flag(int clone_flag, int ns_flag, int (*fn) (void *arg))
 		tst_brk(TBROK|TERRNO, "ltp_clone");
 
 	SAFE_WAITPID(ret, &status, 0);
-	free(child_stack);
+	SAFE_MUNMAP(child_stack, CHILD_STACK_SIZE);
 	if (!WIFEXITED(status) || WEXITSTATUS(status))
 		tst_res(TFAIL, "namespace child %s", tst_strstatus(status));
 }

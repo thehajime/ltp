@@ -44,12 +44,6 @@ static void setup(void)
 {
 	/* Detect an unavailable syscall before a CLONE_VM child uses cleanup. */
 	kcmp(getpid(), getpid(), KCMP_VM, 0, 0);
-	stack = SAFE_MALLOC(STACK_SIZE);
-}
-
-static void cleanup(void)
-{
-	free(stack);
 }
 
 static int do_child(void *arg)
@@ -76,7 +70,10 @@ static void verify_kcmp(unsigned int n)
 static struct tst_test test = {
 	.tcnt = ARRAY_SIZE(tcases),
 	.setup = setup,
-	.cleanup = cleanup,
 	.forks_child = 1,
 	.test = verify_kcmp,
+	.bufs = (struct tst_buffers []) {
+		{&stack, .stack_size = STACK_SIZE},
+		{},
+	},
 };

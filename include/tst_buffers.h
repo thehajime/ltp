@@ -32,12 +32,15 @@
  *             struct iovec buffers.
  * @str: If size is zero and iov_sizes is NULL this string is going to be
  *       copied into the buffer.
+ * @stack_size: A guarded stack size, mutually exclusive with the other types.
+ *              Allocates with MAP_STACK so native stacks keep suitable backing.
  */
 struct tst_buffers {
 	void *ptr;
 	size_t size;
 	int *iov_sizes;
 	char *str;
+	size_t stack_size;
 };
 
 /**

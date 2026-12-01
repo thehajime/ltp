@@ -45,7 +45,7 @@ static void check_canary(struct map *map)
 	}
 }
 
-void *tst_alloc(size_t size)
+static void *tst_alloc_map(size_t size, int flags)
 {
 	size_t page_size = getpagesize();
 	unsigned int pages = (size / page_size) + !!(size % page_size) + 1;
@@ -59,7 +59,7 @@ void *tst_alloc(size_t size)
 	}
 
 	ret = SAFE_MMAP(NULL, page_size * pages, PROT_READ | PROT_WRITE,
-			MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+			MAP_ANONYMOUS | MAP_PRIVATE | flags, -1, 0);
 
 	mprotect(ret + (pages-1) * page_size, page_size, PROT_NONE);
 
@@ -76,6 +76,11 @@ void *tst_alloc(size_t size)
 	setup_canary(map);
 
 	return ret + map->buf_shift;
+}
+
+void *tst_alloc(size_t size)
+{
+	return tst_alloc_map(size, 0);
 }
 
 char *tst_aprintf(const char *fmt, ...)
@@ -135,7 +140,9 @@ void tst_buffers_alloc(struct tst_buffers bufs[])
 	unsigned int i;
 
 	for (i = 0; bufs[i].ptr; i++) {
-		if (bufs[i].size)
+		if (bufs[i].stack_size)
+			*((void **)bufs[i].ptr) = tst_alloc_map(bufs[i].stack_size, MAP_STACK);
+		else if (bufs[i].size)
 			*((void **)bufs[i].ptr) = tst_alloc(bufs[i].size);
 		else if (bufs[i].iov_sizes)
 			*((void **)bufs[i].ptr) = tst_iovec_alloc(bufs[i].iov_sizes);
