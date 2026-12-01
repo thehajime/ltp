@@ -643,7 +643,8 @@ unsigned long tst_dev_bytes_written(const char *dev)
 			"%*s %*s %*s %*s %*s %*s %lu %*s %*s %lu",
 			&dev_sec_write, &io_ticks);
 
-	if (!io_ticks)
+	/* Fast devices can complete writes without accumulating a whole I/O tick. */
+	if (!io_ticks && !dev_sec_write)
 		tst_brkm(TCONF, NULL, "Test device stat file: %s broken",
 			 dev_stat_path);
 
