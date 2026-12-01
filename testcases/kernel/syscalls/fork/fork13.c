@@ -89,10 +89,9 @@ static void check(void)
 			return;
 		}
 
-		if (WEXITSTATUS(status) != retval) {
-			tst_res(TFAIL,
-				"Wrong process exit value %i expected %i",
-				WEXITSTATUS(status), retval);
+		if (!WIFEXITED(status) || WEXITSTATUS(status) != retval) {
+			tst_res(TFAIL, "Child %d %s, expected exit code %d at iteration %d",
+				pid, tst_strstatus(status), retval, i);
 			return;
 		}
 
