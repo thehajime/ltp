@@ -86,10 +86,10 @@ static void run(unsigned int i)
 static void setup(void)
 {
 	char opt_bsize[32];
-	const char *const fs_opts[] = {"-O encrypt", opt_bsize, NULL};
+	const char *const fs_opts[] = {"-O", "encrypt", "-b", opt_bsize, NULL};
 	int ret;
 
-	snprintf(opt_bsize, sizeof(opt_bsize), "-b %i", getpagesize());
+	snprintf(opt_bsize, sizeof(opt_bsize), "%i", getpagesize());
 
 	SAFE_MKFS(tst_device->dev, tst_device->fs_type, fs_opts, NULL);
 	SAFE_MOUNT(tst_device->dev, MNTPOINT, tst_device->fs_type, 0, 0);

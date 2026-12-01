@@ -120,9 +120,9 @@ static void flag_setup(void)
 static void setup(void)
 {
 	char opt_bsize[32];
-	const char *const fs_opts[] = {"-O verity", opt_bsize, NULL};
+	const char *const fs_opts[] = {"-O", "verity", "-b", opt_bsize, NULL};
 
-	snprintf(opt_bsize, sizeof(opt_bsize), "-b %i", getpagesize());
+	snprintf(opt_bsize, sizeof(opt_bsize), "%i", getpagesize());
 	SAFE_MKFS(tst_device->dev, tst_device->fs_type, fs_opts, NULL);
 
 	TEST(mount(tst_device->dev, MNTPOINT, tst_device->fs_type, 0, NULL));
