@@ -22,6 +22,10 @@
 #include "lapi/kcmp.h"
 #include "lapi/sched.h"
 
+#include "tst_clone_tls.h"
+
+static void *child_tls;
+
 #define STACK_SIZE	(1024*1024)
 
 static int pid1;
@@ -61,10 +65,12 @@ static void verify_kcmp(unsigned int n)
 	pid1 = getpid();
 	tst_res(TINFO, "Testing %s", tc->desc);
 
-	res = ltp_clone(tc->clone_type | SIGCHLD, do_child, &tc->kcmp_type,
-			STACK_SIZE, stack);
+	res = ltp_clone_child_tls(&child_tls, tc->clone_type | SIGCHLD, do_child, &tc->kcmp_type,
+			STACK_SIZE, stack, NULL, NULL);
 	if (res == -1)
 		tst_res(TFAIL | TERRNO, "clone() Failed");
+	tst_reap_children();
+	ltp_free_child_tls(&child_tls);
 }
 
 static struct tst_test test = {

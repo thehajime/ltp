@@ -62,6 +62,10 @@
 #include "tso_safe_macros.h"
 #include "tst_clone.h"
 
+#include "tst_clone_tls.h"
+
+static void *child_tls;
+
 #define FLAG_ALL (CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|SIGCHLD)
 #define FLAG_NONE SIGCHLD
 #define PARENT_VALUE 1
@@ -132,8 +136,8 @@ int main(int ac, char **av)
 			}
 
 			/* Test the system call */
-			TEST(ltp_clone(test_cases[i].flags, child_fn, NULL,
-				       CHILD_STACK_SIZE, child_stack));
+			TEST(ltp_clone_child_tls(&child_tls, test_cases[i].flags, child_fn, NULL,
+				       CHILD_STACK_SIZE, child_stack, NULL, NULL));
 
 			/* check return code */
 			if (TEST_RETURN == -1) {
@@ -144,13 +148,9 @@ int main(int ac, char **av)
 			}
 
 			/* Wait for child to finish */
-			if ((wait(&status)) == -1) {
-				tst_resm(TWARN | TERRNO,
-					 "wait failed; skipping testcase");
-				/* Cleanup & continue with next test case */
-				test_cleanup();
-				continue;
-			}
+			SAFE_WAITPID(cleanup, TEST_RETURN, &status, 0);
+
+			ltp_free_child_tls(&child_tls);
 
 			if (WTERMSIG(status))
 				tst_resm(TWARN, "child exitied with signal %d",

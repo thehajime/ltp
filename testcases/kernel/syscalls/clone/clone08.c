@@ -17,6 +17,10 @@
 #include "lapi/syscalls.h"
 #include "lapi/futex.h"
 
+#include "tst_clone_tls.h"
+
+static void *child_tls;
+
 static pid_t ptid, ctid, tgid;
 static void *child_stack;
 
@@ -65,8 +69,8 @@ static void do_test(unsigned int i)
 
 static long clone_child(const struct test_case *t)
 {
-	TEST(ltp_clone7(t->flags, t->do_child, NULL, CHILD_STACK_SIZE,
-		child_stack, &ptid, NULL, &ctid));
+	TEST(ltp_clone_child_tls(&child_tls, t->flags, t->do_child, NULL, CHILD_STACK_SIZE,
+		child_stack, &ptid, &ctid));
 
 	if (TST_RET == -1 && TST_ERR == ENOSYS)
 		tst_brk(TCONF, "clone does not support 7 args");
@@ -110,6 +114,7 @@ static void test_clone_tid(int t)
 {
 	clone_child(&test_cases[t]);
 	tst_reap_children();
+	ltp_free_child_tls(&child_tls);
 }
 
 static int child_clone_child_settid(void *arg LTP_ATTRIBUTE_UNUSED)
@@ -145,7 +150,9 @@ static void test_clone_thread(int t)
 
 		clone_child(&test_cases[t]);
 
-		if (syscall(SYS_futex, &ctid, FUTEX_WAIT, -1, &timeout)) {
+		while (ctid == -1) {
+			if (!syscall(SYS_futex, &ctid, FUTEX_WAIT, -1, &timeout))
+				continue;
 			/*
 			 * futex here is racing with clone() above.
 			 * Which means we can get EWOULDBLOCK if
@@ -160,6 +167,7 @@ static void test_clone_thread(int t)
 				_exit(0);
 			}
 		}
+		ltp_free_child_tls(&child_tls);
 		tst_res(TPASS, "futex exit on ctid change, ctid: %d", ctid);
 		_exit(0);
 	}
