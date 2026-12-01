@@ -76,6 +76,8 @@ class PayloadTests(unittest.TestCase):
             target.write_bytes(self.binary.read_bytes())
             target.chmod(0o755)
         (selection.parent / "arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (selection.parent / "release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         (selection.parent / "full").write_bytes(
             (selection.parent / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         self.output = self.directory / "output"
@@ -189,6 +191,8 @@ class PayloadTests(unittest.TestCase):
         selection = root / "runtest/syscalls"
         selection.write_text("first getpid01\nsecond getpid01 -i 2\n")
         (root / "runtest/arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         (root / "runtest" / "full").write_bytes(
             (root / "runtest" / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         names = payload.ARM_EXTRA_BINARIES
@@ -222,9 +226,12 @@ class PayloadTests(unittest.TestCase):
             manifest = payload.create(args)
             self.assertEqual(set(names) - set(manifest["files"]), set())
 
+    def test_full_selection_rejects_excluded_binary(self):
+        (self.root / "testcases/bin/uname04").touch()
+        with self.assertRaisesRegex(RuntimeError, "excluded binary present"):
+            payload.verify_full_selection(self.root)
+
     def test_full_selection_rejects_missing_or_changed_arguments(self):
-        (self.root / "runtest/release-excluded-binaries").write_bytes(
-            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         full = self.root / "runtest/full"
         full.write_bytes(full.read_bytes().replace(b"-n1000", b"-n1"))
         with self.assertRaisesRegex(RuntimeError, "full test selection mismatch"):
@@ -240,6 +247,8 @@ class PayloadTests(unittest.TestCase):
         selection = root / "runtest/syscalls"
         selection.write_text("first getpid01\nsecond getpid01 -i 2\n")
         (root / "runtest/arm-extra").write_text(payload.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         (root / "runtest" / "full").write_bytes(
             (root / "runtest" / "syscalls").read_bytes() + payload.ARM_EXTRA_RUNFILE.encode())
         for name in payload.ARM_EXTRA_BINARIES:

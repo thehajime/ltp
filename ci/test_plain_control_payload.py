@@ -89,6 +89,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
         (root / "runtest/arm-extra").write_text(payload.common.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         (root / "runtest" / "full").write_bytes(
             (root / "runtest" / "syscalls").read_bytes() + payload.common.ARM_EXTRA_RUNFILE.encode())
         output = self.work / "release"
@@ -122,6 +124,8 @@ class PlainControlPayloadTests(unittest.TestCase):
         for name in payload.common.ARM_EXTRA_BINARIES:
             shutil.copy2(self.static_pie, root / name)
         (root / "runtest/arm-extra").write_text(payload.common.ARM_EXTRA_RUNFILE)
+        (root / "runtest" / "release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         (root / "runtest" / "full").write_bytes(
             (root / "runtest" / "syscalls").read_bytes() + payload.common.ARM_EXTRA_RUNFILE.encode())
         output = self.work / "release-control"
