@@ -31,10 +31,10 @@
 #define CP "(child) "
 
 static char *dummy_hostname = "setns_dummy_uts";
-static int ns_ipc_fd;
-static int ns_uts_fd;
+static int ns_ipc_fd = -1;
+static int ns_uts_fd = -1;
 static key_t ipc_key;
-static int shmid;
+static int shmid = -1;
 
 static void setup(void);
 static void cleanup(void);
@@ -179,7 +179,8 @@ static void cleanup(void)
 	if (ns_uts_fd != -1)
 		SAFE_CLOSE(ns_uts_fd);
 
-	SAFE_SHMCTL(shmid, IPC_RMID, NULL);
+	if (shmid >= 0)
+		SAFE_SHMCTL(shmid, IPC_RMID, NULL);
 }
 
 static struct tst_test test = {
