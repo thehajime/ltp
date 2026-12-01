@@ -273,10 +273,8 @@ static int parent_test1(void)
 	 * parent_test1() to return 1
 	 */
 
-	if (modified_VM() && modified_FILES() && modified_FS() &&
-	    modified_SIG())
-		return 0;
-	return -1;
+	return modified_VM() && modified_FILES() && modified_FS() &&
+	       modified_SIG();
 }
 
 static int parent_test2(void)
@@ -287,11 +285,8 @@ static int parent_test2(void)
 	 * modified_*() functions should return 0 for parent_test2()
 	 * to return 1
 	 */
-	if (modified_VM() || modified_FILES() || modified_FS() ||
-	    modified_SIG())
-		return 0;
-
-	return -1;
+	return !modified_VM() && !modified_FILES() && !modified_FS() &&
+	       !modified_SIG();
 }
 
 /*
@@ -329,22 +324,12 @@ static int test_FILES(void)
  */
 static int test_FS(void)
 {
-	char *test_tmpdir;
-	int rval;
-
-	test_tmpdir = tst_get_tmpdir();
-	if (test_tmpdir == NULL) {
-		tst_resm(TWARN | TERRNO, "tst_get_tmpdir failed");
-		rval = -1;
-	} else if (chdir(test_tmpdir) == -1) {
+	/* setup() already entered the test's temporary directory. */
+	if (chdir("..") == -1) {
 		tst_resm(TWARN | TERRNO, "chdir failed in test_FS");
-		rval = -1;
-	} else {
-		rval = 0;
+		return -1;
 	}
-
-	free(test_tmpdir);
-	return rval;
+	return 0;
 }
 
 /*
