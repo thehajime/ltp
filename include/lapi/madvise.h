@@ -29,19 +29,22 @@
 # define MADV_MERGEABLE 12
 #endif
 
-/*
- * uClibc omits madvise() on NOMMU. Tests that include this header and set
- * .needs_mmu are built for completeness but are skipped before their test
- * callbacks run on a NOMMU system.
- */
+/* A NoMMU uClibc can also run on a kernel with a software MMU. */
 #if defined(__UCLIBC__) && !defined(__ARCH_USE_MMU__)
+#include <sys/syscall.h>
+#include <unistd.h>
+
 static inline int lapi_madvise(void *addr, size_t length, int advice)
 {
+#ifdef __NR_madvise
+	return syscall(__NR_madvise, addr, length, advice);
+#else
 	(void)addr;
 	(void)length;
 	(void)advice;
 	errno = ENOSYS;
 	return -1;
+#endif
 }
 #define madvise lapi_madvise
 #endif
