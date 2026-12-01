@@ -255,7 +255,13 @@ static void open_memfd(struct tst_fd *fd)
 
 static void open_memfd_secret(struct tst_fd *fd)
 {
-	fd->fd = syscall(__NR_memfd_secret, 0);
+	/* The unavailable syscall sentinel can raise SIGILL on ARM. */
+	if (__NR_memfd_secret == __LTP__NR_INVALID_SYSCALL) {
+		errno = ENOSYS;
+		fd->fd = -1;
+	} else {
+		fd->fd = syscall(__NR_memfd_secret, 0);
+	}
 	if (fd->fd < 0) {
 		tst_res(TCONF | TERRNO,
 			"Skipping %s", tst_fd_desc(fd));
