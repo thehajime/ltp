@@ -47,6 +47,11 @@ static struct time64_variants variants[] = {
 
 static void setup(void)
 {
+	struct timespec min_uptime = {.tv_sec = 10};
+
+	/* The -10s offsets require both clocks to have reached 10s. */
+	SAFE_CLOCK_NANOSLEEP(CLOCK_MONOTONIC, TIMER_ABSTIME, &min_uptime, NULL);
+
 	tst_res(TINFO, "Testing variant: %s", variants[tst_variant].desc);
 }
 
