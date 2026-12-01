@@ -204,8 +204,6 @@ static void setup(void)
 		tskfd[i] = -1;
 	}
 
-	bench_work(500);
-
 	/*
 	 * According to perf_event_open's manpage, the official way of
 	 * knowing if perf_event_open() support is enabled is checking for
@@ -213,6 +211,8 @@ static void setup(void)
 	 */
 	if (access(PATH_KERN_PERF_EVENT_PARANOID, F_OK) == -1)
 		tst_brk(TCONF, "Kernel doesn't have perf_event support");
+
+	bench_work(500);
 
 	bind_to_current_cpu();
 #ifdef __s390__
