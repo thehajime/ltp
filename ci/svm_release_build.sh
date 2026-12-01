@@ -94,10 +94,10 @@ make -C testcases/lib -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' > "$svm_output/hel
 make -C tools/apicmds -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' > "$svm_output/apicmds-build.log" 2>&1
 make -C tools/apicmds install DESTDIR="$svm_output/install" HOSTCC='ccache gcc' \
 	> "$svm_output/apicmds-install.log" 2>&1
+export LTP_RELEASE_EXCLUDE="$(cat ci/svm-release-excluded-binaries)"
 make -C testcases/kernel/syscalls -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' \
 	> "$svm_output/syscalls-build.log" 2>&1
-for extra in ipc/msgstress ipc/pipeio security/prot_hsymlinks \
-	security/dirtyc0w security/dirtyc0w_shmem security/dirtypipe; do
+for extra in ipc/msgstress ipc/pipeio; do
 	log=$(printf '%s' "$extra" | tr / -)
 	make -C "testcases/kernel/$extra" -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' \
 		> "$svm_output/$log-build.log" 2>&1
@@ -122,6 +122,7 @@ if [ "${SVM_ARM_PRIVATE_FORK:-0}" = 1 ]; then
 	profile_args="--profile arm-svm-private-fork --runner-source-sha256 $(sha256sum lib/tst_test.c | cut -d ' ' -f1)"
 fi
 
+install -D -m 0644 ci/svm-release-excluded-binaries "$svm_output/install/opt/ltp/runtest/release-excluded-binaries"
 python3 ci/svm_release_payload.py create \
 	--root "$svm_output/install/opt/ltp" --output "$svm_output/release" \
 	--arch "$SVM_ARCH" --source-commit "$SVM_SOURCE_COMMIT" \

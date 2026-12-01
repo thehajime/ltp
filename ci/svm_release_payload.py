@@ -170,6 +170,12 @@ def verify_supplemental_tests(root):
 
 
 def verify_full_selection(root):
+    excluded = Path(__file__).with_name("svm-release-excluded-binaries")
+    if (root / "runtest/release-excluded-binaries").read_bytes() != excluded.read_bytes():
+        raise RuntimeError("release exclusion inventory mismatch")
+    forbidden = set(excluded.read_text().splitlines())
+    if any(path.name in forbidden for path in root.rglob("*")):
+        raise RuntimeError("excluded binary present in release")
     verify_supplemental_tests(root)
     runtest = root / "runtest"
     full = runtest / "full"

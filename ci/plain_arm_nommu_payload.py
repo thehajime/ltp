@@ -91,8 +91,7 @@ def verify_root(root):
             if line.strip() and not line.lstrip().startswith("#")]
     if len(rows) != 1552:
         raise ValueError("wide syscall selection must contain 1552 labels")
-    # These security-suite commands are outside the plain ARM build target.
-    unbuilt_security = {"dirtyc0w", "dirtyc0w_shmem", "dirtypipe", "prot_hsymlinks"}
+    unbuilt_security = set(Path(__file__).with_name("svm-release-excluded-binaries").read_text().splitlines())
     unbuilt_present = {name for name in unbuilt_security
                        if not (root / "testcases/bin" / name).is_file()}
     missing = sorted({line.split()[1] for line in rows

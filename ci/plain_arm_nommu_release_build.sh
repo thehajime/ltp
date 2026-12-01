@@ -35,6 +35,7 @@ make -C tools/apicmds -j"$PLAIN_ARM_BUILD_JOBS" HOSTCC=gcc \
 	> "$output/logs/apicmds-build.log" 2>&1
 make -C tools/apicmds install DESTDIR="$output/install" HOSTCC=gcc \
 	> "$output/logs/apicmds-install.log" 2>&1
+export LTP_RELEASE_EXCLUDE="$(cat ci/svm-release-excluded-binaries)"
 make -C testcases/kernel/syscalls -j"$PLAIN_ARM_BUILD_JOBS" \
 	> "$output/logs/syscalls-build.log" 2>&1
 make -C testcases/lib install DESTDIR="$output/install" \
@@ -72,6 +73,7 @@ cat "$root/runtest/syscalls" "$root/runtest/arm-extra" > "$root/runtest/full"
 install -D -m 0644 ci/plain_arm_nommu_fork.c \
 	"$root/share/plain-arm-nommu-fork-wrapper.c"
 
+install -D -m 0644 ci/svm-release-excluded-binaries "$output/install/opt/ltp/runtest/release-excluded-binaries"
 python3 ci/plain_arm_nommu_payload.py create \
 	--root "$root" --output "$output/release" \
 	--source-commit "$PLAIN_ARM_SOURCE_COMMIT" \

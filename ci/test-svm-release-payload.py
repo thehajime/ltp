@@ -223,6 +223,8 @@ class PayloadTests(unittest.TestCase):
             self.assertEqual(set(names) - set(manifest["files"]), set())
 
     def test_full_selection_rejects_missing_or_changed_arguments(self):
+        (self.root / "runtest/release-excluded-binaries").write_bytes(
+            Path(__file__).with_name("svm-release-excluded-binaries").read_bytes())
         full = self.root / "runtest/full"
         full.write_bytes(full.read_bytes().replace(b"-n1000", b"-n1"))
         with self.assertRaisesRegex(RuntimeError, "full test selection mismatch"):

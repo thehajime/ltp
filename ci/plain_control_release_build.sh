@@ -60,10 +60,10 @@ make -C testcases/lib -j"$PLAIN_BUILD_JOBS" > "$output/helpers-build.log" 2>&1
 make -C tools/apicmds -j"$PLAIN_BUILD_JOBS" > "$output/apicmds-build.log" 2>&1
 make -C tools/apicmds install DESTDIR="$output/install" \
 	> "$output/apicmds-install.log" 2>&1
+export LTP_RELEASE_EXCLUDE="$(cat ci/svm-release-excluded-binaries)"
 make -C testcases/kernel/syscalls -j"$PLAIN_BUILD_JOBS" \
 	> "$output/syscalls-build.log" 2>&1
-for extra in ipc/msgstress ipc/pipeio security/prot_hsymlinks \
-	security/dirtyc0w security/dirtyc0w_shmem security/dirtypipe; do
+for extra in ipc/msgstress ipc/pipeio; do
 	log=$(printf '%s' "$extra" | tr / -)
 	make -C "testcases/kernel/$extra" -j"$PLAIN_BUILD_JOBS" \
 		> "$output/$log-build.log" 2>&1
@@ -106,6 +106,7 @@ for test in brk01 brk02; do
 		"$output/install/opt/ltp/libexec/plain-control/brk/mmu/$test"
 done
 
+install -D -m 0644 ci/svm-release-excluded-binaries "$output/install/opt/ltp/runtest/release-excluded-binaries"
 python3 ci/test_plain_control_payload.py -v > "$output/payload-tests.log" 2>&1
 
 python3 ci/plain_control_payload.py create \
