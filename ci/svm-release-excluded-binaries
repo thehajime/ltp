@@ -35,6 +35,7 @@ io_uring04
 ioctl_sg01
 keyctl02
 keyctl04
+keyctl05
 keyctl07
 keyctl08
 kill13
@@ -44,11 +45,14 @@ listxattr04
 madvise05
 mlock04
 mmap10
+move_pages12
 mq_notify03
 mremap06
 open10
+open11
 perf_event_open03
 prot_hsymlinks
+ptrace06
 ptrace07
 ptrace08
 ptrace09
@@ -82,3 +86,4 @@ timer_create03
 timer_settime03
 timerfd_settime02
 uname04
+wait403
