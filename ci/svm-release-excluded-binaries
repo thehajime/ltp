@@ -47,7 +47,6 @@ mmap10
 move_pages12
 mq_notify03
 mremap06
-open11
 perf_event_open03
 prot_hsymlinks
 ptrace06
@@ -79,7 +78,6 @@ shmat03
 shmat04
 shmctl05
 splice02
-sysfs05
 timer_create03
 timer_settime03
 timerfd_settime02
