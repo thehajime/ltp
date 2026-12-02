@@ -12,7 +12,6 @@ bpf_prog07
 clock_settime03
 close_range01
 connect02
-creat08
 creat09
 dirtyc0w
 dirtyc0w_child
@@ -48,7 +47,6 @@ mmap10
 move_pages12
 mq_notify03
 mremap06
-open10
 open11
 perf_event_open03
 prot_hsymlinks
