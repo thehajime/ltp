@@ -25,17 +25,11 @@ void tst_wallclock_save(void)
 {
 	/* save initial monotonic time to restore it when needed */
 
+	if (tst_clock_gettime(CLOCK_MONOTONIC, &mono_begin))
+		tst_brk(TBROK | TERRNO, "tst_clock_gettime() monotonic failed");
+
 	if (tst_clock_gettime(CLOCK_REALTIME, &real_begin))
 		tst_brk(TBROK | TERRNO, "tst_clock_gettime() realtime failed");
-
-	if (tst_clock_gettime(CLOCK_MONOTONIC_RAW, &mono_begin)) {
-		if (errno == EINVAL) {
-			tst_brk(TCONF | TERRNO,
-				"tst_clock_gettime() didn't support CLOCK_MONOTONIC_RAW");
-		}
-
-		tst_brk(TBROK | TERRNO, "tst_clock_gettime() monotonic failed");
-	}
 
 	clock_saved = 1;
 }
@@ -51,7 +45,7 @@ void tst_wallclock_restore(void)
 
 	clock_saved = 0;
 
-	if (tst_clock_gettime(CLOCK_MONOTONIC_RAW, &mono_end))
+	if (tst_clock_gettime(CLOCK_MONOTONIC, &mono_end))
 		tst_brk(TBROK | TERRNO, "tst_clock_gettime() monotonic failed");
 
 	elapsed = tst_timespec_diff(mono_end, mono_begin);
@@ -60,8 +54,24 @@ void tst_wallclock_restore(void)
 
 	/* restore realtime clock based on monotonic delta */
 
-	if (tst_clock_settime(CLOCK_REALTIME, &adjust))
-		tst_brk(TBROK | TERRNO, "tst_clock_settime() realtime failed");
+	if (tst_clock_settime(CLOCK_REALTIME, &adjust)) {
+		long long lag;
+
+		if (errno != EINVAL)
+			tst_brk(TBROK | TERRNO, "tst_clock_settime() realtime failed");
+
+		if (tst_clock_gettime(CLOCK_MONOTONIC, &mono_end))
+			tst_brk(TBROK | TERRNO, "tst_clock_gettime() monotonic failed");
+
+		/* Without an RTC, scheduling delay can put the restore time below uptime. */
+		lag = tst_timespec_diff_us(mono_end, adjust);
+		if (lag < 0 || lag > 1000000)
+			tst_brk(TBROK, "Invalid realtime restore time (uptime delta %lld us)", lag);
+
+		adjust = tst_timespec_add_us(mono_end, 50000);
+		if (tst_clock_settime(CLOCK_REALTIME, &adjust))
+			tst_brk(TBROK | TERRNO, "tst_clock_settime() realtime retry failed");
+	}
 
 	/*
 	 * Fix access time of /etc/localtime because adjusting the wallclock
