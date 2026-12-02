@@ -113,13 +113,18 @@ static void verify_setitimer(unsigned int i)
 		set_setitimer_value(0, time_usec);
 		TST_EXP_PASS(sys_setitimer(tc->which, value, NULL));
 
-		while (sigcnt <= 10UL)
-			;
+		/* CPU timers need to keep running; the wall timer can sleep. */
+		while (sigcnt <= 10UL) {
+			if (tc->which == ITIMER_REAL)
+				pause();
+		}
 
 		SAFE_SIGNAL(tc->signo, SIG_DFL);
 
-		while (1)
-			;
+		while (1) {
+			if (tc->which == ITIMER_REAL)
+				pause();
+		}
 	}
 
 	SAFE_WAITPID(pid, &status, 0);

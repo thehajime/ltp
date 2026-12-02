@@ -184,7 +184,9 @@ void do_child_1(void)
  */
 void do_child_2(void)
 {
-	for (;;) ;
+	/* Busy spinning can starve UML teardown while the parent kills us. */
+	for (;;)
+		pause();
 }
 
 /*
