@@ -85,8 +85,9 @@ static void verify_setrlimit(void)
 
 		alarm(20);
 
-		while (1)
-			;
+		/* Keep accruing CPU time while allowing pending signals to run. */
+		for (;;)
+			(void)getpid();
 	}
 
 	SAFE_WAITPID(pid, &status, 0);
