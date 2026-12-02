@@ -38,15 +38,9 @@
 #include <pwd.h>
 #include <unistd.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <signal.h>
 
-#include "test.h"
-#include "tso_safe_macros.h"
-
-char *TCID = "prot_hsymlinks";
-int TST_TOTAL = 396;
+#include "tst_test.h"
 
 /* create 3 files and 1 dir in each base dir */
 #define MAX_FILES_CREATED	4
@@ -120,32 +114,11 @@ enum {
 	CAN_CREATE = 0,
 };
 
-static int skip_cleanup;
+static char *keep_files;
+static char *user_name;
 
 /* full length of the test tmpdir path in /tmp */
 static size_t cwd_offset;
-
-static const char hrdlink_proc_path[]	= "/proc/sys/fs/protected_hardlinks";
-static const char symlink_proc_path[]	= "/proc/sys/fs/protected_symlinks";
-
-static void help(void);
-static void setup(int argc, char *argv[]);
-static void cleanup(void);
-
-static int disable_protected_slinks;
-static int disable_protected_hlinks;
-
-/*
- * changes links restrictions
- * @param value can be:
- * 0 - restrictions is off
- * 1 - restrictions is on
- */
-static void switch_protected_slinks(int value);
-static void switch_protected_hlinks(int value);
-
-static int get_protected_slinks(void);
-static int get_protected_hlinks(void);
 
 static void create_link_path(char *buffer, int size, const char *path);
 static int create_check_hlinks(const struct user_file *ufile, int owner);
@@ -155,7 +128,6 @@ static int try_open(const char *name, int mode);
 /* try to open symlink in diff modes */
 static int try_symlink(const char *name);
 
-static int test_run(void);
 static void init_base_dirs(void);
 static void init_files_dirs(void);
 
@@ -164,70 +136,27 @@ static void set_user(int usr);
 /* add new created files to user struct */
 static void ufiles_add(int usr, char *path, int type);
 
-int main(int argc, char *argv[])
+static void setup(void)
 {
-	setup(argc, argv);
+	const char *name = user_name ? user_name : "nobody";
+	struct passwd *pw = getpwnam(name);
 
-	test_run();
-
-	cleanup();
-
-	tst_exit();
-}
-
-static void setup(int argc, char *argv[])
-{
-	char *tmp_user_name = "nobody";
-	struct passwd *pw;
-	int nflag;
-	const option_t options[] = {
-		{"u:", &nflag, &tmp_user_name},
-		{"s", &skip_cleanup, NULL},
-		{NULL, NULL, NULL}
-	};
-
-	tst_parse_opts(argc, argv, options, &help);
-
-	tst_require_root();
-
-	pw = getpwnam(tmp_user_name);
-	if (!pw || !pw->pw_uid || strlen(tmp_user_name) >= MAX_USER_NAME)
-		tst_brkm(TCONF, NULL, "Need a non-root test account named '%s'",
-			 tmp_user_name);
+	if (!pw || !pw->pw_uid || strlen(name) >= MAX_USER_NAME)
+		tst_brk(TCONF, "Need a non-root test account named '%s'", name);
 
 	strcpy(users[ROOT].name, "root");
-	strcpy(users[TEST_USER].name, tmp_user_name);
+	strcpy(users[TEST_USER].name, name);
 	users[TEST_USER].uid = pw->pw_uid;
 	users[TEST_USER].gid = pw->pw_gid;
 
-	tst_sig(NOFORK, DEF_HANDLER, cleanup);
-
-	/*
-	 * enable hardlinks and symlinks restrictions,
-	 * before running the permission checks
-	 */
-	if (!get_protected_hlinks()) {
-		switch_protected_hlinks(1);
-		disable_protected_hlinks = 1;
-	}
-	if (!get_protected_slinks()) {
-		switch_protected_slinks(1);
-		disable_protected_slinks = 1;
-	}
-
-	tst_tmpdir();
-
-	/* fix for hsym user with umask 0077 */
 	umask(0);
-
 	init_base_dirs();
-
 	init_files_dirs();
 }
 
-static int test_run(void)
+static void test_run(void)
 {
-	tst_resm(TINFO, " --- HARDLINKS AND SYMLINKS RESTRICTIONS TEST ---");
+	tst_res(TINFO, " --- HARDLINKS AND SYMLINKS RESTRICTIONS TEST ---");
 
 	int	result_slink = 0,
 		result_hlink = 0,
@@ -249,66 +178,18 @@ static int test_run(void)
 	}
 
 	/* final results */
-	tst_resm(TINFO, "All test-cases have been completed, summary:"
+	tst_res(TINFO, "All test-cases have been completed, summary:"
 		" - symlinks  test:\t%s"
 		" - hardlinks test:\t%s",
 		(result_slink == 1) ? "FAIL" : "PASS",
 		(result_hlink == 1) ? "FAIL" : "PASS");
 
-	return result_slink | result_hlink;
+	set_user(ROOT);
 }
 
 static void cleanup(void)
 {
-	/* call cleanup function only once */
-	static int first_call = 1;
-	if (!first_call)
-		return;
-	first_call = 0;
-
 	set_user(ROOT);
-
-	if (disable_protected_hlinks) {
-		tst_resm(TINFO, "Disable protected hardlinks mode back");
-		switch_protected_hlinks(0);
-	}
-	if (disable_protected_slinks) {
-		tst_resm(TINFO, "Disable protected symlinks mode back");
-		switch_protected_slinks(0);
-	}
-
-	if (!skip_cleanup)
-		tst_rmdir();
-}
-
-static int get_protected_hlinks(void)
-{
-	int value = 0;
-	SAFE_FILE_SCANF(cleanup, hrdlink_proc_path, "%d", &value);
-	return value;
-}
-
-static int get_protected_slinks(void)
-{
-	int value = 0;
-	SAFE_FILE_SCANF(cleanup, symlink_proc_path, "%d", &value);
-	return value;
-}
-
-static void switch_protected_hlinks(int value)
-{
-	SAFE_FILE_PRINTF(cleanup, hrdlink_proc_path, "%d", value == 1);
-}
-
-static void switch_protected_slinks(int value)
-{
-	SAFE_FILE_PRINTF(cleanup, symlink_proc_path, "%d", value == 1);
-}
-
-static void help(void)
-{
-	printf("  -s      Keep the temporary files.\n");
-	printf("  -u #user name : Use an existing non-root test user\n");
 }
 
 static void create_sub_dir(const char *path,
@@ -316,23 +197,32 @@ static void create_sub_dir(const char *path,
 {
 	snprintf(bdir->path, MAX_PATH, "%s/tmp_%s",
 		path, users[bdir->owner].name);
-	SAFE_MKDIR(cleanup, bdir->path, mode);
+	SAFE_MKDIR(bdir->path, mode);
 
 	if (bdir->sticky)
 		mode |= S_ISVTX;
-	chmod(bdir->path, mode);
+	SAFE_CHMOD(bdir->path, mode);
 }
 
 static void init_base_dirs(void)
 {
-	char *cwd = tst_get_tmpdir();
-	cwd_offset = strlen(cwd);
-
+	char cwd[MAX_PATH];
 	mode_t mode = S_IRWXU | S_IRWXG | S_IRWXO;
-	chmod(cwd, mode);
 
-	strcpy(bdirs[0].path, cwd);
-	free(cwd);
+	SAFE_GETCWD(cwd, sizeof(cwd));
+	if (keep_files) {
+		if (snprintf(bdirs[0].path, sizeof(bdirs[0].path), "%s.saved", cwd)
+		    >= (int)sizeof(bdirs[0].path))
+			tst_brk(TBROK, "Path for retained files is too long");
+
+		SAFE_MKDIR(bdirs[0].path, mode);
+		tst_res(TINFO, "Keeping test files at %s", bdirs[0].path);
+	} else {
+		strcpy(bdirs[0].path, cwd);
+	}
+
+	cwd_offset = strlen(bdirs[0].path);
+	SAFE_CHMOD(bdirs[0].path, mode);
 
 	bdirs[0].sticky  = 0;
 	bdirs[0].world_writable = 1;
@@ -368,7 +258,7 @@ static void init_files_dirs(void)
 			strcat(path, "_w");
 			ufiles_add(usr, path, IS_FILE);
 
-			chmod(path, S_IRUSR | S_IRGRP | S_IWOTH | S_IROTH);
+			SAFE_CHMOD(path, S_IRUSR | S_IRGRP | S_IWOTH | S_IROTH);
 
 			/* create sub directory */
 			snprintf(path, MAX_PATH, "%s/%s", bdirs[dir].path,
@@ -388,14 +278,14 @@ static void ufiles_add(int usr, char *path, int type)
 	int file = users[usr].num;
 
 	if (file >= MAX_ENTITIES)
-		tst_brkm(TBROK, cleanup, "Unexpected number of files");
+		tst_brk(TBROK, "Unexpected number of files");
 
 	struct user_file *ufile = &users[usr].file[file];
 
 	if (type == IS_FILE)
-		SAFE_TOUCH(cleanup, path, 0644, NULL);
+		SAFE_TOUCH(path, 0644, NULL);
 	else
-		SAFE_MKDIR(cleanup, path, 0755);
+		SAFE_MKDIR(path, 0755);
 
 	strcpy(ufile->path, path);
 
@@ -432,7 +322,7 @@ static int create_check_slinks(const struct user_file *ufile, int owner)
 			slink_info.in_sticky = bdirs[dir].sticky;
 			slink_info.dir_owner = bdirs[dir].owner;
 
-			SAFE_SYMLINK(cleanup, ufile->path, slink_info.path);
+			SAFE_SYMLINK(ufile->path, slink_info.path);
 			result |= check_symlink(&slink_info);
 		}
 	}
@@ -464,7 +354,7 @@ static int create_check_hlinks(const struct user_file *ufile, int owner)
 			fail = tst_flag != link(ufile->path, hlink_info.path);
 
 			result |= fail;
-			tst_resm((fail) ? TFAIL : TPASS,
+			tst_res((fail) ? TFAIL : TPASS,
 				"Expect: %s create hardlink '...%s' to '...%s', "
 				"owner '%s', curr.user '%s', w(%d)",
 				(tst_flag == CAN_CREATE) ? "can" : "can't",
@@ -491,7 +381,7 @@ static int check_symlink(const struct link_info *li)
 
 		symlink_result |= fail;
 
-		tst_resm((fail) ? TFAIL : TPASS,
+		tst_res((fail) ? TFAIL : TPASS,
 			"Expect: %s follow symlink '...%s', "
 			"owner '%s', src.owner '%s', "
 			"curr.user '%s', dir.owner '%s'",
@@ -529,13 +419,31 @@ static int try_open(const char *name, int mode)
 	if (fd == -1)
 		return fd;
 
-	SAFE_CLOSE(cleanup, fd);
+	SAFE_CLOSE(fd);
 
 	return 0;
 }
 
 static void set_user(int usr)
 {
-	SAFE_SETEGID(cleanup, users[usr].gid);
-	SAFE_SETEUID(cleanup, users[usr].uid);
+	SAFE_SETEGID(users[usr].gid);
+	SAFE_SETEUID(users[usr].uid);
 }
+
+static struct tst_test test = {
+	.needs_root = 1,
+	.needs_tmpdir = 1,
+	.setup = setup,
+	.cleanup = cleanup,
+	.test_all = test_run,
+	.options = (struct tst_option[]) {
+		{"u:", &user_name, "Use an existing non-root test account"},
+		{"s", &keep_files, "Keep the temporary files"},
+		{}
+	},
+	.save_restore = (const struct tst_path_val[]) {
+		{"/proc/sys/fs/protected_hardlinks", "1", TST_SR_TCONF},
+		{"/proc/sys/fs/protected_symlinks", "1", TST_SR_TCONF},
+		{}
+	},
+};
