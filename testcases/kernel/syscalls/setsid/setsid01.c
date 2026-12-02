@@ -17,196 +17,69 @@
  *   Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-/*
- * NAME
- * 	setsid01.c
- *
- * DESCRIPTION
- * 	Test to check the error and trivial conditions in setsid system call
- *
- * USAGE
- * 	setsid01
- *
- * RESTRICTIONS
- * 	This test doesn't follow good LTP format - PLEASE FIX!
+/*\
+ * setsid() must fail with EPERM if a process group with the caller's
+ * PID still exists, even after the caller has left that group.
  */
+
+#include <string.h>
 #include <sys/wait.h>
-#include <limits.h>
-#include <signal.h>
-#include <errno.h>
-#include <unistd.h>
-#include <sys/param.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include "test.h"
 
-#define INVAL_FLAG	-1
-#define USER2		301
-#define INVAL_MAXGRP	NGROUPS_MAX + 1
-#define INVAL_USER	999999
-#define INVAL_PID	999999
+#define TST_NO_DEFAULT_MAIN
+#include "tst_test.h"
 
-char *TCID = "setsid01";
-int TST_TOTAL = 1;
+static pid_t holder;
 
-void do_child_1(void);
-void do_child_2(void);
-void setup(void);
-void cleanup(void);
-
-int main(int ac, char **av)
+static void cleanup(void)
 {
-	int pid;
-	int fail = 0;
-	int ret, status;
-	int exno = 0;
-
-	int lc;
-
-	tst_parse_opts(ac, av, NULL, NULL);
-
-	/*
-	 * perform global setup for the test
-	 */
-	setup();
-
-	for (lc = 0; TEST_LOOPING(lc); lc++) {
-
-		/* reset tst_count in case we are looping */
-		tst_count = 0;
-
-		/*
-		 * When the process group having forked of a child
-		 * and then it attached itself to another process
-		 * group and tries to setsid
-		 */
-		pid = tst_fork();
-
-		if (pid == 0) {
-			if ((pid = tst_fork()) == -1) {
-				tst_resm(TFAIL, "Fork failed");
-
-			}
-			if (pid == 0) {
-				do_child_1();
-			} else {
-				if (setpgid(0, 0) < 0) {
-					tst_resm(TFAIL,
-						 "setpgid(parent) failed: %s",
-						 strerror(errno));
-					fail = 1;
-				}
-
-				if ((ret = wait(&status)) > 0) {
-					if (status != 0) {
-						tst_resm(TFAIL,
-							 "Test {%d} exited "
-							 "status 0x%0x (wanted 0x0)",
-							 ret, status);
-						fail = 1;
-					}
-				}
-			}
-			exit(0);
-		} else {
-			if ((ret = wait(&status)) > 0) {
-				if (status != 0) {
-					tst_resm(TFAIL, "Test {%d} exited "
-						 "status 0x%0x (wanted 0x0)",
-						 ret, status);
-					fail = 1;
-				}
-			}
-		}
-
-		if (!(fail || exno)) {
-			tst_resm(TPASS, "all misc tests passed");
-		}
+	if (holder > 0) {
+		SAFE_KILL(holder, SIGKILL);
+		SAFE_WAITPID(holder, NULL, 0);
+		holder = 0;
 	}
-	cleanup();
-	tst_exit();
-
 }
 
-/*
- * do_child_1()
- */
-void do_child_1(void)
+static void run(void)
 {
-	int exno = 0;
-	int retval, ret, status;
-	int pid;
+	char *const holder_argv[] = {"setsid01", "--hold-process-group", NULL};
+	pid_t original_group = getpgrp();
+	int status;
 
-	sleep(1);
+	SAFE_SETPGID(0, 0);
 
-	if (setpgid(0, 0) < 0) {
-		tst_resm(TFAIL, "setpgid(0,0) failed: %s", strerror(errno));
-		exno = 1;
+	/* Exec releases the vfork parent while keeping the new group alive. */
+	holder = SAFE_FORK();
+	if (!holder) {
+		execv("/proc/self/exe", holder_argv);
+		_exit(127);
 	}
 
-	if ((pid = tst_fork()) == -1) {
-		tst_brkm(TFAIL, NULL, "Fork failed");
+	if (SAFE_GETPGID(holder) != getpid())
+		tst_brk(TBROK, "Child did not inherit the caller's process group");
+	SAFE_SETPGID(0, original_group);
+
+	TST_EXP_FAIL2(setsid(), EPERM);
+
+	SAFE_KILL(holder, SIGKILL);
+	SAFE_WAITPID(holder, &status, 0);
+	holder = 0;
+	if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGKILL)
+		tst_brk(TBROK, "Process group holder did not wait: %s",
+			tst_strstatus(status));
+}
+
+static struct tst_test test = {
+	.test_all = run,
+	.cleanup = cleanup,
+	.forks_child = 1,
+};
+
+int main(int argc, char *argv[])
+{
+	if (argc == 2 && !strcmp(argv[1], "--hold-process-group")) {
+		sleep(60);
+		return 1;
 	}
-	if (pid == 0) {
-		do_child_2();
-	} else {
-		retval = setpgid(0, getppid());
-		if (retval < 0) {
-			tst_resm(TFAIL, "setpgid failed, errno :%d", errno);
-			exno = 2;
-		}
 
-		retval = setsid();
-
-		if (errno == EPERM) {
-			tst_resm(TPASS, "setsid SUCCESS to set "
-				 "errno to EPERM");
-		} else {
-			tst_resm(TFAIL, "setsid failed, expected %d, "
-				 "return %d", -1, errno);
-			exno = 3;
-		}
-		kill(pid, SIGKILL);
-		if ((ret = wait(&status)) > 0) {
-			if (status != 9) {
-				tst_resm(TFAIL,
-					 "Test {%d} exited status 0x%-x (wanted 0x9)",
-					 ret, status);
-				exno = 4;
-			}
-		}
-	}
-	exit(exno);
-}
-
-/*
- * do_child_2()
- */
-void do_child_2(void)
-{
-	/* Busy spinning can starve UML teardown while the parent kills us. */
-	for (;;)
-		pause();
-}
-
-/*
- * setup() - performs all ONE TIME setup for this test
- */
-void setup(void)
-{
-
-	tst_sig(FORK, DEF_HANDLER, cleanup);
-
-	umask(0);
-
-	TEST_PAUSE;
-}
-
-/*
- * cleanup() - performs all the ONE TIME cleanup for this test at completion
- * 	       or premature exit
- */
-void cleanup(void)
-{
-
+	tst_run_tcases(argc, argv, &test);
 }
