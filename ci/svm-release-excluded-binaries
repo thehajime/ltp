@@ -27,7 +27,6 @@ futex_cmp_requeue02
 gethostbyname_r01
 inotify06
 inotify09
-inotify11
 io_uring02
 io_uring04
 ioctl_sg01
@@ -41,7 +40,6 @@ landlock07
 leapsec01
 listxattr04
 madvise05
-mlock04
 mmap10
 move_pages12
 mq_notify03
