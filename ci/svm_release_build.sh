@@ -98,6 +98,13 @@ make -C tools/apicmds install DESTDIR="$svm_output/install" HOSTCC='ccache gcc' 
 export LTP_RELEASE_EXCLUDE="$(cat ci/svm-release-excluded-binaries)"
 make -C testcases/kernel/syscalls -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' \
 	> "$svm_output/syscalls-build.log" 2>&1
+if [ "$SVM_ARCH" = arm ]; then
+	# Old NoMMU SDK headers inline msync() as a successful no-op.
+	readelf -Ws testcases/kernel/syscalls/msync/msync03 |
+		awk '$7 == "UND" && $8 == "msync" { found = 1 } END { exit !found }' || {
+		echo "ARM-SVM SDK must expose the msync syscall wrapper" >&2; exit 2;
+	}
+fi
 for extra in ipc/msgstress ipc/pipeio; do
 	log=$(printf '%s' "$extra" | tr / -)
 	make -C "testcases/kernel/$extra" -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' \
