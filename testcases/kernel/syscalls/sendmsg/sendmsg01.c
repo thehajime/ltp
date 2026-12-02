@@ -46,6 +46,8 @@
 #include <sys/wait.h>
 
 #include <netinet/in.h>
+#include <net/if.h>
+#include <sys/ioctl.h>
 
 #include "test.h"
 #include "lapi/syscalls.h"
@@ -524,7 +526,8 @@ static char tmpsunpath[1024];
 static void setup(void)
 {
 
-	int ret = 0;
+	int fd;
+	struct ifreq ifr = { .ifr_name = "lo" };
 
 	tst_require_root();
 	tst_sig(FORK, DEF_HANDLER, cleanup);
@@ -539,14 +542,13 @@ static void setup(void)
 	/* this test will fail or in some cases hang if no eth or lo is
 	 * configured, so making sure in setup that at least lo is up
 	 */
-	ret = system("ip link set lo up");
-	if (WEXITSTATUS(ret) != 0) {
-		ret = system("ifconfig lo up 127.0.0.1");
-		if (WEXITSTATUS(ret) != 0) {
-			tst_brkm(TBROK, cleanup,
-			    "ip/ifconfig failed to bring up loop back device");
-		}
-	}
+	fd = SAFE_SOCKET(cleanup, AF_INET, SOCK_DGRAM, 0);
+	if (ioctl(fd, SIOCGIFFLAGS, &ifr) < 0)
+		tst_brkm(TBROK | TERRNO, cleanup, "SIOCGIFFLAGS failed");
+	ifr.ifr_flags |= IFF_UP;
+	if (ioctl(fd, SIOCSIFFLAGS, &ifr) < 0)
+		tst_brkm(TBROK | TERRNO, cleanup, "SIOCSIFFLAGS failed");
+	SAFE_CLOSE(cleanup, fd);
 
 	pid = start_server(&sin1, &sun1);
 
