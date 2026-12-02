@@ -77,7 +77,6 @@ setsockopt11
 shmat03
 shmat04
 shmctl05
-splice02
 timer_create03
 timer_settime03
 timerfd_settime02

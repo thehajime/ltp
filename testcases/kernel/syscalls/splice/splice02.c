@@ -92,8 +92,9 @@ static void do_child(void)
 		map = SAFE_MMAP(NULL, page_size, PROT_READ, MAP_PRIVATE,
 				fd,block * page_size);
 
-		to_check = (block+1) * page_size < (unsigned long)st.st_size ?
-			page_size : st.st_size % page_size;
+		to_check = st.st_size - block * page_size;
+		if (to_check > page_size)
+			to_check = page_size;
 
 		for (i = 0; i < to_check; i++) {
 			if (map[i] != get_letter(block * page_size + i))
