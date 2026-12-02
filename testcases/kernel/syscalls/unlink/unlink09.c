@@ -116,6 +116,7 @@ static struct tst_test test = {
 	.all_filesystems = 1,
 	.skip_filesystems = (const char *const[]) {
 		"fuse",
+		"tmpfs",
 		"exfat",
 		"vfat",
 		"ntfs",

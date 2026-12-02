@@ -24,16 +24,19 @@ static long page_size;
 
 static void verify_write(void)
 {
-	char wbuf[8 * page_size];
+	size_t size = 8 * page_size;
+	char *wbuf = SAFE_MALLOC(size);
 
-	TST_EXP_FAIL2(write(wfd, wbuf, sizeof(wbuf)), EAGAIN);
+	TST_EXP_FAIL2(write(wfd, wbuf, size), EAGAIN);
+	free(wbuf);
 }
 
 static void setup(void)
 {
 	page_size = getpagesize();
 
-	char wbuf[17 * page_size];
+	size_t size = 17 * page_size;
+	char *wbuf = SAFE_MALLOC(size);
 
 	sprintf(fifo, "%s.%d", fifo, getpid());
 
@@ -42,7 +45,8 @@ static void setup(void)
 	rfd = SAFE_OPEN(fifo, O_RDONLY | O_NONBLOCK);
 	wfd = SAFE_OPEN(fifo, O_WRONLY | O_NONBLOCK);
 
-	SAFE_WRITE(SAFE_WRITE_ANY, wfd, wbuf, sizeof(wbuf));
+	SAFE_WRITE(SAFE_WRITE_ANY, wfd, wbuf, size);
+	free(wbuf);
 }
 
 static void cleanup(void)

@@ -446,7 +446,7 @@ void check_mfd_non_growable(const char *filename, const int lineno, int fd)
 
 void check_mfd_growable_by_write(const char *filename, const int lineno, int fd)
 {
-	char buf[MFD_DEF_SIZE * 8];
+	static char buf[MFD_DEF_SIZE * 8];
 
 	if (pwrite(fd, buf, sizeof(buf), 0) != sizeof(buf)) {
 		tst_res_(filename, lineno, TFAIL | TERRNO,
@@ -465,7 +465,7 @@ void check_mfd_growable_by_write(const char *filename, const int lineno, int fd)
 void check_mfd_non_growable_by_write(const char *filename, const int lineno,
 					int fd)
 {
-	char buf[MFD_DEF_SIZE * 8];
+	static char buf[MFD_DEF_SIZE * 8];
 
 	if (pwrite(fd, buf, sizeof(buf), 0) == sizeof(buf)) {
 		tst_res_(filename, lineno, TFAIL,
