@@ -32,12 +32,14 @@
 #include <time.h>
 #include "tst_test.h"
 #include "tst_safe_clocks.h"
+#include "tst_wallclock.h"
 #include "lapi/common_timers.h"
 
 #define SECONDS_BEFORE_LEAP 2
 #define SECONDS_AFTER_LEAP 2
 
 static int errors;
+static int leap_scheduled;
 
 static const char *strtime(const struct timespec *now)
 {
@@ -99,7 +101,6 @@ static void adjtimex_status(struct timex *tx, int status)
 static void test_hrtimer_early_expiration(void)
 {
 	struct timespec now, target;
-	int ret;
 
 	SAFE_CLOCK_GETTIME(CLOCK_REALTIME, &now);
 	tst_res(TINFO, "now is     %s", strtime(&now));
@@ -107,11 +108,9 @@ static void test_hrtimer_early_expiration(void)
 	target = now;
 	target.tv_sec++;
 	tst_res(TINFO, "sleep until %s", strtime(&target));
-	ret = clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME, &target, NULL);
-	if (ret < 0) {
-		tst_res(TINFO | TERRNO, "clock_nanosleep");
-		return;
-	}
+	TEST(clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME, &target, NULL));
+	if (TST_RET)
+		tst_brk(TBROK | TRERRNO, "clock_nanosleep");
 
 	SAFE_CLOCK_GETTIME(CLOCK_REALTIME, &now);
 	tst_res(TINFO, "now is     %s", strtime(&now));
@@ -127,11 +126,10 @@ static void test_hrtimer_early_expiration(void)
 static void run_leapsec(void)
 {
 	const struct timespec sleeptime = { 0, NSEC_PER_SEC / 2 };
-	struct timespec now, leap, start;
+	struct timespec now, leap;
 	struct timex tx;
 
 	SAFE_CLOCK_GETTIME(CLOCK_REALTIME, &now);
-	start = now;
 	tst_res(TINFO, "test start at %s", strtime(&now));
 
 	test_hrtimer_early_expiration();
@@ -142,6 +140,8 @@ static void run_leapsec(void)
 	leap = now;
 	tst_res(TINFO, "scheduling leap second %s", strtime(&leap));
 
+	/* Save this iteration so the last timer check runs after restoration. */
+	tst_wallclock_save();
 	/* start before the leap second */
 	now.tv_sec -= SECONDS_BEFORE_LEAP;
 	SAFE_CLOCK_SETTIME(CLOCK_REALTIME, &now);
@@ -153,6 +153,7 @@ static void run_leapsec(void)
 	adjtimex_status(&tx, 0);
 
 	/* set the leap second insert flag */
+	leap_scheduled = 1;
 	adjtimex_status(&tx, STA_INS);
 
 	/* reliably sleep until after the leap second */
@@ -166,15 +167,8 @@ static void run_leapsec(void)
 	adjtimex_status(&tx, STA_PLL);
 	adjtimex_status(&tx, 0);
 
-	/* recover from timer expiring state and restore time */
-	SAFE_CLOCK_GETTIME(CLOCK_REALTIME, &now);
-	start.tv_sec += now.tv_sec - (leap.tv_sec - SECONDS_BEFORE_LEAP);
-	start.tv_nsec += now.tv_nsec;
-	start.tv_sec += start.tv_nsec / NSEC_PER_SEC;
-	start.tv_nsec = start.tv_nsec % NSEC_PER_SEC;
-	tst_res(TINFO, "restoring time to %s", strtime(&start));
-	/* calls clock_was_set() in kernel to revert inconsistency */
-	SAFE_CLOCK_SETTIME(CLOCK_REALTIME, &start);
+	leap_scheduled = 0;
+	tst_wallclock_restore();
 
 	test_hrtimer_early_expiration();
 
@@ -192,12 +186,10 @@ static void setup(void)
 
 static void cleanup(void)
 {
-	struct timespec now;
+	struct timex tx = { .modes = ADJ_STATUS };
 
-	SAFE_CLOCK_GETTIME(CLOCK_REALTIME, &now);
-	/* Calls clock_was_set() in the kernel to revert inconsistencies.
-	 * The only possible error EPERM doesn't matter here. */
-	SAFE_CLOCK_SETTIME(CLOCK_REALTIME, &now);
+	if (leap_scheduled && adjtimex(&tx) < 0)
+		tst_res(TWARN | TERRNO, "adjtimex while clearing leap status");
 }
 
 static struct tst_test test = {
@@ -206,6 +198,7 @@ static struct tst_test test = {
 	.setup = setup,
 	.cleanup = cleanup,
 	.needs_root = 1,
+	.restore_wallclock = 1,
 	/* NOMMU UML returns EINVAL after this test changes CLOCK_REALTIME. */
 	.needs_mmu = 1,
 };
