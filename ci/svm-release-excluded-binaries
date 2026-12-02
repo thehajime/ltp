@@ -48,7 +48,6 @@ move_pages12
 mq_notify03
 mremap06
 perf_event_open03
-prot_hsymlinks
 ptrace06
 ptrace07
 ptrace08

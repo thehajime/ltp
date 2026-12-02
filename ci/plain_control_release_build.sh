@@ -64,7 +64,7 @@ make -C tools/apicmds install DESTDIR="$output/install" \
 export LTP_RELEASE_EXCLUDE="$(cat ci/svm-release-excluded-binaries)"
 make -C testcases/kernel/syscalls -j"$PLAIN_BUILD_JOBS" \
 	> "$output/syscalls-build.log" 2>&1
-for extra in ipc/msgstress ipc/pipeio; do
+for extra in ipc/msgstress ipc/pipeio security/prot_hsymlinks; do
 	log=$(printf '%s' "$extra" | tr / -)
 	make -C "testcases/kernel/$extra" -j"$PLAIN_BUILD_JOBS" \
 		> "$output/$log-build.log" 2>&1

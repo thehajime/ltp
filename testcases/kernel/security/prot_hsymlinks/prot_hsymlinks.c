@@ -51,7 +51,6 @@ int TST_TOTAL = 396;
 /* create 3 files and 1 dir in each base dir */
 #define MAX_FILES_CREATED	4
 #define MAX_PATH		128
-#define MAX_CMD_LEN		64
 #define MAX_USER_NAME		16
 
 enum {
@@ -92,6 +91,8 @@ struct user_file {
 
 struct test_user {
 	char name[MAX_USER_NAME];
+	uid_t uid;
+	gid_t gid;
 	struct user_file file[MAX_ENTITIES];
 	int num;
 };
@@ -119,16 +120,8 @@ enum {
 	CAN_CREATE = 0,
 };
 
-static char *tmp_user_name;
-static char *default_user = "hsym";
-static int nflag;
 static int skip_cleanup;
 
-static const option_t options[] = {
-	{"u:", &nflag, &tmp_user_name},	/* -u #user name */
-	{"s", &skip_cleanup, NULL},
-	{NULL, NULL, NULL}
-};
 /* full length of the test tmpdir path in /tmp */
 static size_t cwd_offset;
 
@@ -138,8 +131,6 @@ static const char symlink_proc_path[]	= "/proc/sys/fs/protected_symlinks";
 static void help(void);
 static void setup(int argc, char *argv[]);
 static void cleanup(void);
-
-static void test_user_cmd(const char *user_cmd);
 
 static int disable_protected_slinks;
 static int disable_protected_hlinks;
@@ -168,10 +159,7 @@ static int test_run(void);
 static void init_base_dirs(void);
 static void init_files_dirs(void);
 
-/* change effective user id and group id by name
- * pass NULL to set root
- */
-static void set_user(const char *name);
+static void set_user(int usr);
 
 /* add new created files to user struct */
 static void ufiles_add(int usr, char *path, int type);
@@ -189,28 +177,34 @@ int main(int argc, char *argv[])
 
 static void setup(int argc, char *argv[])
 {
+	char *tmp_user_name = "nobody";
+	struct passwd *pw;
+	int nflag;
+	const option_t options[] = {
+		{"u:", &nflag, &tmp_user_name},
+		{"s", &skip_cleanup, NULL},
+		{NULL, NULL, NULL}
+	};
+
 	tst_parse_opts(argc, argv, options, &help);
 
 	tst_require_root();
 
-	if (eaccess("/etc/passwd", W_OK)) {
-		tst_brkm(TCONF, NULL,
-			"/etc/passwd is not accessible");
-	}
+	pw = getpwnam(tmp_user_name);
+	if (!pw || !pw->pw_uid || strlen(tmp_user_name) >= MAX_USER_NAME)
+		tst_brkm(TCONF, NULL, "Need a non-root test account named '%s'",
+			 tmp_user_name);
 
-	/* initialize user names */
 	strcpy(users[ROOT].name, "root");
+	strcpy(users[TEST_USER].name, tmp_user_name);
+	users[TEST_USER].uid = pw->pw_uid;
+	users[TEST_USER].gid = pw->pw_gid;
 
-	if (tmp_user_name == NULL)
-		tmp_user_name = default_user;
-	snprintf(users[TEST_USER].name, MAX_USER_NAME, "%s", tmp_user_name);
+	tst_sig(NOFORK, DEF_HANDLER, cleanup);
 
-	tst_sig(FORK, DEF_HANDLER, cleanup);
-
-	test_user_cmd("useradd");
 	/*
 	 * enable hardlinks and symlinks restrictions,
-	 * it's not defualt but have to check
+	 * before running the permission checks
 	 */
 	if (!get_protected_hlinks()) {
 		switch_protected_hlinks(1);
@@ -272,12 +266,7 @@ static void cleanup(void)
 		return;
 	first_call = 0;
 
-	set_user(NULL);
-
-	if (skip_cleanup)
-		return;
-
-	test_user_cmd("userdel -r");
+	set_user(ROOT);
 
 	if (disable_protected_hlinks) {
 		tst_resm(TINFO, "Disable protected hardlinks mode back");
@@ -288,7 +277,8 @@ static void cleanup(void)
 		switch_protected_slinks(0);
 	}
 
-	tst_rmdir();
+	if (!skip_cleanup)
+		tst_rmdir();
 }
 
 static int get_protected_hlinks(void)
@@ -315,20 +305,10 @@ static void switch_protected_slinks(int value)
 	SAFE_FILE_PRINTF(cleanup, symlink_proc_path, "%d", value == 1);
 }
 
-static void test_user_cmd(const char *user_cmd)
-{
-	char cmd[MAX_CMD_LEN];
-	snprintf(cmd, MAX_CMD_LEN, "%s %s", user_cmd, users[TEST_USER].name);
-	if (system(cmd) != 0) {
-		tst_brkm(TBROK, cleanup, "Failed to run cmd: %s %s",
-			user_cmd, users[TEST_USER].name);
-	}
-}
-
 static void help(void)
 {
-	printf("  -s      Skip cleanup.\n");
-	printf("  -u #user name : Define test user\n");
+	printf("  -s      Keep the temporary files.\n");
+	printf("  -u #user name : Use an existing non-root test user\n");
 }
 
 static void create_sub_dir(const char *path,
@@ -360,7 +340,7 @@ static void init_base_dirs(void)
 	/* create subdir for each user */
 	int dir, usr;
 	for (usr = 0; usr < USERS_NUM; ++usr) {
-		set_user(users[usr].name);
+		set_user(usr);
 		dir = usr + 1;
 		bdirs[dir].sticky  = 1;
 		bdirs[dir].world_writable = 1;
@@ -376,7 +356,7 @@ static void init_files_dirs(void)
 	/* create all other dirs and files */
 	for (dir = 0; dir < ARRAY_SIZE(bdirs); ++dir) {
 		for (usr = 0; usr < USERS_NUM; ++usr) {
-			set_user(users[usr].name);
+			set_user(usr);
 			char path[MAX_PATH];
 
 			/* create file in the main directory */
@@ -440,7 +420,7 @@ static int create_check_slinks(const struct user_file *ufile, int owner)
 	for (dir = 0; dir < ARRAY_SIZE(bdirs); ++dir) {
 		for (usr = 0; usr < USERS_NUM; ++usr) {
 			/* set user who will create symlink */
-			set_user(users[usr].name);
+			set_user(usr);
 
 			struct link_info slink_info;
 			create_link_path(slink_info.path, MAX_PATH,
@@ -469,7 +449,7 @@ static int create_check_hlinks(const struct user_file *ufile, int owner)
 			if (ufile->is_dir)
 				continue;
 			/* set user who will create hardlink */
-			set_user(users[usr].name);
+			set_user(usr);
 
 			struct link_info hlink_info;
 			create_link_path(hlink_info.path, MAX_PATH,
@@ -502,7 +482,7 @@ static int check_symlink(const struct link_info *li)
 	int symlink_result = 0;
 	int usr;
 	for (usr = 0; usr < USERS_NUM; ++usr) {
-		set_user(users[usr].name);
+		set_user(usr);
 		int tst_flag = (usr == li->dir_owner &&
 			li->in_world_write && li->in_sticky &&
 			usr != li->owner) ? CANNOT_FOLLOW : CAN_FOLLOW;
@@ -554,22 +534,8 @@ static int try_open(const char *name, int mode)
 	return 0;
 }
 
-static void set_user(const char *name)
+static void set_user(int usr)
 {
-	uid_t user_id = 0;
-	gid_t user_gr = 0;
-
-	if (name != NULL) {
-		struct passwd *pswd = getpwnam(name);
-
-		if (pswd == 0) {
-			tst_brkm(TBROK, cleanup,
-				"Failed to find user '%s'", name);
-		}
-		user_id = pswd->pw_uid;
-		user_gr = pswd->pw_gid;
-	}
-
-	SAFE_SETEGID(cleanup, user_gr);
-	SAFE_SETEUID(cleanup, user_id);
+	SAFE_SETEGID(cleanup, users[usr].gid);
+	SAFE_SETEUID(cleanup, users[usr].uid);
 }

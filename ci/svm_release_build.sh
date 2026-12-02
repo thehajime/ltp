@@ -105,7 +105,7 @@ if [ "$SVM_ARCH" = arm ]; then
 		echo "ARM-SVM SDK must expose the msync syscall wrapper" >&2; exit 2;
 	}
 fi
-for extra in ipc/msgstress ipc/pipeio; do
+for extra in ipc/msgstress ipc/pipeio security/prot_hsymlinks; do
 	log=$(printf '%s' "$extra" | tr / -)
 	make -C "testcases/kernel/$extra" -j"$SVM_BUILD_JOBS" HOSTCC='ccache gcc' \
 		> "$svm_output/$log-build.log" 2>&1
